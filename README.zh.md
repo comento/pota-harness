@@ -17,6 +17,8 @@ Pota 也把 tool readiness 视为工作的一部分。它会根据 repository st
 
 Pota 是 Claude Code、Codex(包括 ChatGPT Desktop)和 Antigravity CLI 的 plugin。本 repository 的根目录就是 plugin，`main` branch 就是发布版本。每个 host 用自己的 plugin 命令安装、更新和删除自己的副本，这个副本就是该 host 的 runtime：hooks、skills 和 CLI 都从它运行。不同 host 上的版本可以不同，Pota 不会互相比较。`~/.pota/projects/` 中的 goal state 由所有 host 共享。
 
+当 host 上已安装 Pota 时，`SessionStart` 会在后台至多每 6 小时检查一次新版本(失败时按 1 小时到 24 小时指数 backoff)，并使用该 host 自己的 plugin 命令对**仅当前 host 已安装的 Pota plugin**进行自动更新(auto-update)。它绝不会在未安装 Pota 的 host 上新安装，不会降级，也不会在从本地仓库 checkout 运行时执行。更新成功后，下一次 session 会显示一次性的提示，提醒你重启 session 以应用新版本(Codex 还会提示如有需要请在 `/hooks` 中重新批准 hook)。状态保存在 `~/.pota/plugin-update/`，`pota doctor` 会显示 `plugin-auto-update:` 摘要行，设置 `POTA_PLUGIN_AUTO_UPDATE=0`(也支持 `false`、`off`、`no`)或在 `~/.pota/config.json` 中写入 `"pluginAutoUpdate": false` 可关闭该功能。
+
 ### Claude Code
 
 ```sh
@@ -24,7 +26,7 @@ claude plugin marketplace add comento/pota-harness
 claude plugin install pota@pota-harness
 ```
 
-在 session 内，相同的步骤是 `/plugin marketplace add comento/pota-harness` 和 `/plugin install pota@pota-harness`。Claude Code 默认不会自动更新第三方 marketplace，因此需要手动更新并重启 session：
+在 session 内，相同的步骤是 `/plugin marketplace add comento/pota-harness` 和 `/plugin install pota@pota-harness`。Claude Code 本身默认不会自动更新第三方 marketplace；安装后，Pota 的 `SessionStart` auto-update 会在后台运行下方命令，你也可以手动更新并重启 session：
 
 ```sh
 claude plugin marketplace update pota-harness
@@ -51,7 +53,7 @@ codex plugin marketplace add comento/pota-harness
 
 plugin 还会注册本地 `pota-dag` MCP server(`.codex-plugin/mcp.json`)，用于在 Codex 和 ChatGPT Desktop 中显示 [DAG 面板](#dag-panel)。
 
-更新：运行 `codex plugin marketplace upgrade pota-harness`，然后在 `/hooks` 中重新批准。删除：在 `/plugins` 中打开该 plugin，选择 "Uninstall plugin"。这些 Codex 步骤依据 Codex 文档和源码，尚未在真实的 Codex 安装上运行过。
+手动更新：运行 `codex plugin marketplace upgrade pota-harness`，然后在 `/hooks` 中重新批准(已安装时 Pota 的 `SessionStart` auto-update 也会在后台运行它，并在下一次 session 显示一次性提示，提醒重启并按需在 `/hooks` 中重新批准)。删除：在 `/plugins` 中打开该 plugin，选择 "Uninstall plugin"。这些 Codex 步骤依据 Codex 文档和源码，尚未在真实的 Codex 安装上运行过。
 
 ### Antigravity CLI
 
@@ -59,7 +61,7 @@ plugin 还会注册本地 `pota-dag` MCP server(`.codex-plugin/mcp.json`)，用�
 agy plugin install https://github.com/comento/pota-harness
 ```
 
-更新时再次运行同一命令；Antigravity 文档说明重新安装会替换已安装的副本。删除用 `agy plugin uninstall pota`。建议使用 `agy` 1.5.6 或更高版本。只支持 Antigravity CLI，不支持 Antigravity IDE。plugin 还会注册本地 `pota-dag` MCP server(根目录的 `mcp_config.json`)，用于显示 [DAG 面板](#dag-panel)。
+手动更新时再次运行同一命令(已安装时 Pota 的 `SessionStart` auto-update 也会在后台运行它)；Antigravity 文档说明重新安装会替换已安装的副本。删除用 `agy plugin uninstall pota`。建议使用 `agy` 1.5.6 或更高版本。只支持 Antigravity CLI，不支持 Antigravity IDE。plugin 还会注册本地 `pota-dag` MCP server(根目录的 `mcp_config.json`)，用于显示 [DAG 面板](#dag-panel)。
 
 ### What each host gets
 
@@ -189,7 +191,7 @@ root files 保持简短，细节移到 `docs/` 下，让 agents 只读取当前�
 
 下面的 `pota <command>` 指用 session start 的 `Pota CLI:` 行中的路径运行的 `node "<pluginRoot>/scripts/pota.mjs" <command>`(见 [Running the Pota CLI](#running-the-pota-cli))。
 
-- `pota doctor [--json]`: 对此 plugin 副本和 `~/.pota` 的只读诊断：版本、`pluginRoot`、Node.js(18 或更高)、`POTA_HOME` 是否可写、此副本的 4 个版本表面是否一致、必需文件、1.x 安装(`none`、`present <version>` 或 `blocked <reason>`)、每个 host 的最后一次删除报告(含保留路径和手动命令)以及 comment-checker 状态。不与其他 host 的副本比较。检查失败时 exit 1，用法错误 exit 2。
+- `pota doctor [--json]`: 对此 plugin 副本和 `~/.pota` 的只读诊断：版本、`pluginRoot`、Node.js(18 或更高)、`POTA_HOME` 是否可写、此副本的 4 个版本表面是否一致、必需文件、1.x 安装(`none`、`present <version>` 或 `blocked <reason>`)、每个 host 的最后一次删除报告(含保留路径和手动命令)，以及非失败的 `plugin-auto-update:` 和 `comment-checker:` 状态行。不与其他 host 的副本比较。检查失败时 exit 1，用法错误 exit 2。
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 手动执行 1.x 安装的删除。`status` 显示运行时会做什么以及最后的报告；`run` 需要 `--host <host>` 或 `--all`(所有 host，包括尚未安装 plugin 的 host)，`--dry-run` 只显示计划而不做任何改变。删除被拒绝时 exit 1，用法错误 exit 2。
 - `pota toolcheck`: 检测 repository stacks 和 required tools；只执行已批准的 supported installer，否则返回 `installer-unavailable`。
 - `pota cleanup --root <repo>`: 默认只读报告 legacy project-local `.pota` residue。`--yes` 将 valid active state 迁移/协调到 user-home store，只删除 known state/lock/tool residue，保留 unknown files，并且仅在目录为空时清理目录。
@@ -211,15 +213,17 @@ Pota 把数据放在 `POTA_HOME`(默认 `~/.pota`)下，由所有 host 的 plugi
 ```text
 ~/.pota/
   projects/                 goal state
-  config.json               user settings ("commentChecker", "modelCeiling")
+  config.json               user settings ("commentChecker", "modelCeiling", "pluginAutoUpdate")
   tools/comment-checker/    comment-checker 二进制(固定 release)
+  plugin-update/            plugin auto-update 状态、lock 与一次性更新提示
   migration/                1.x 安装删除的报告和状态
   hosts/antigravity/        Antigravity session 文件(等待下一个 prompt 的 hook 消息)
   hosts/antigravity-dag/    workspaces.json: DAG MCP App 最近活动的 workspace(Antigravity 和 Codex)
   install/, update/         1.x npm 安装留下的内容，删除完成后消失
 ```
 
-- 1.x 设置: 忽略 `config.json` 中的 `"autoUpgrade"`；Pota 不再自行升级。
+- 1.x 设置: 忽略 `config.json` 中的 `"autoUpgrade"`；Pota 不再自行升级 1.x npm 安装。
+- Plugin auto-update: 当 host 上已安装 Pota 时，`SessionStart` 会在独立进程中至多每 6 小时检查一次远程版本(失败时按 1 小时到 24 小时指数 backoff)，并使用该 host 自己的 plugin 命令(`claude plugin marketplace update pota-harness` + `claude plugin update pota@pota-harness`、`codex plugin marketplace upgrade pota-harness` 或 `agy plugin install https://github.com/comento/pota-harness`)仅更新当前 host 已安装的 Pota plugin。它绝不会在未安装的 host 上新安装，不会降级，不会从本地仓库 checkout 运行，也不会向 plugin 副本内部写入任何内容。状态、lock 和一次性提示保存在 `~/.pota/plugin-update/` 下；更新成功后，下一次 session 会显示一次性提示，提醒你重启 session(Codex 还会提示如有需要请在 `/hooks` 中重新批准 hook)。`pota doctor` 会输出 `plugin-auto-update:` 摘要行，设置 `POTA_PLUGIN_AUTO_UPDATE=0`(也支持 `false`、`off`、`no`)或在 `~/.pota/config.json` 中写入 `"pluginAutoUpdate": false` 可关闭该功能。
 - 注释检查: 编辑成功后(Claude Code `Write`/`Edit`/`MultiEdit`、Codex `apply_patch` 和编辑工具)，PostToolUse hook 用 [comment-checker](https://github.com/code-yeongyu/go-claude-code-comment-checker)(MIT)检查改动内容；报告不必要的注释时返回 `decision: "block"`，让 agent 删除注释或说明其必要性。不添加 npm 依赖: host hook 的 session start 在分离进程中下载当前平台(darwin/linux x64 和 arm64、windows x64)的固定 v0.8.2 release，校验固定的 SHA256，并用系统 `tar` 解压到 `~/.pota/tools/comment-checker/`。下载失败时，之后的 session start 会按 backoff 重试。下载成功前编辑不经检查直接通过，检查器出错或检查超过 7 秒也会通过。`pota doctor` 用一行显示其状态；`POTA_COMMENT_CHECKER=0`(也可用 `false`、`off`、`no`)或 `~/.pota/config.json` 中的 `"commentChecker": false` 同时关闭检查和下载。
 - main model 检查: 当会话的 main model 低于 stronger tier 时,`SessionStart` 会添加一行 `Pota main model:` 和一次性通知。仅当 goal 含 Heavy Path task 时(Quick 和 Light Path 使用 main model 继续),计划/分诊和最终评审必须委派给 stronger tier 或更高并记录(评审使用 `goal assign … --kind review`),否则 `triage-plan` 的完成和 `goal finish` 会被拒绝;绕过方式是 `--allow-main-model <reason>`。model 值缺失或无法识别时不生效。设置 `POTA_MAIN_MODEL_GATE=0` 可关闭。
 - model ceiling: 当账户不能或不打算使用更高的 tier 时(订阅等级、组织策略、usage credits),设置 `POTA_MODEL_CEILING=stronger`(或 `balanced`;也可以写 `opus`、`sonnet` 等 model 名),或在 `~/.pota/config.json` 中写入 `"modelCeiling": "stronger"`。环境变量优先,`config.json` 是所有 hook 和 CLI 调用都会读取的同一位置。设置后 `SessionStart` 会添加一行 `Pota model ceiling:`,高于 ceiling 的 tier 使用 ceiling tier 的 model,Heavy 设计门禁接受该 model,main model 检查以应用 ceiling 后的 stronger tier 为准。未设置时行为不变;无效值不应用 ceiling 并给出提示。

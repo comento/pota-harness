@@ -17,6 +17,8 @@ Pota는 도구 준비 상태도 작업의 일부로 다룹니다. LSP, typecheck
 
 Pota는 Claude Code, Codex(ChatGPT Desktop 포함), Antigravity CLI의 플러그인입니다. 이 저장소의 루트가 플러그인이고, `main` 브랜치가 배포 버전입니다. 각 호스트는 자기 플러그인 명령으로 자기 사본을 설치·업데이트·제거하며, 그 사본이 그 호스트의 runtime입니다. hook, skill, CLI가 모두 그 사본에서 실행됩니다. 호스트마다 버전이 달라도 되고 Pota는 버전을 서로 비교하지 않습니다. `~/.pota/projects/`의 goal 상태는 모든 호스트가 함께 씁니다.
 
+호스트에 Pota가 설치되어 있으면 `SessionStart`가 백그라운드에서 최대 6시간마다(실패 시 1시간~24시간 지수 backoff) 새 버전을 확인하고, 해당 호스트의 플러그인 명령으로 **현재 호스트에 설치된 Pota 플러그인만** 자동 업데이트(auto-update)합니다. Pota가 설치되지 않은 호스트에는 새로 설치하지 않으며, 다운그레이드하지 않고, 로컬 저장소 체크아웃에서 실행될 때는 동작하지 않습니다. 업데이트에 성공하면 다음 세션에서 새 버전을 적용하려면 세션을 다시 시작하라는 1회성 알림을 표시합니다(Codex는 필요하면 `/hooks`에서 hook을 다시 승인하라고 안내합니다). 상태는 `~/.pota/plugin-update/`에 저장되며, `pota doctor`가 `plugin-auto-update:` 요약 줄을 보여 주고, `POTA_PLUGIN_AUTO_UPDATE=0`(`false`, `off`, `no`도 가능) 또는 `~/.pota/config.json`의 `"pluginAutoUpdate": false`로 끌 수 있습니다.
+
 ### Claude Code
 
 ```sh
@@ -24,7 +26,7 @@ claude plugin marketplace add comento/pota-harness
 claude plugin install pota@pota-harness
 ```
 
-세션 안에서는 `/plugin marketplace add comento/pota-harness`, `/plugin install pota@pota-harness`로 같은 일을 합니다. Claude Code는 서드파티 marketplace를 기본으로 자동 업데이트하지 않으므로 직접 업데이트하고 세션을 다시 시작합니다.
+세션 안에서는 `/plugin marketplace add comento/pota-harness`, `/plugin install pota@pota-harness`로 같은 일을 합니다. Claude Code 자체는 서드파티 marketplace를 기본으로 자동 업데이트하지 않지만, 설치 후에는 Pota의 `SessionStart` auto-update가 백그라운드에서 아래 명령을 실행하며 직접 업데이트하고 세션을 다시 시작할 수도 있습니다.
 
 ```sh
 claude plugin marketplace update pota-harness
@@ -51,7 +53,7 @@ codex plugin marketplace add comento/pota-harness
 
 플러그인은 로컬 `pota-dag` MCP 서버(`.codex-plugin/mcp.json`)도 등록하며, 이 서버가 Codex와 ChatGPT Desktop에서 [DAG 패널](#dag-panel)을 보여 줍니다.
 
-업데이트는 `codex plugin marketplace upgrade pota-harness` 뒤 `/hooks`에서 다시 승인합니다. 제거는 `/plugins`에서 플러그인을 열고 "Uninstall plugin"을 고릅니다. 이 Codex 절차는 Codex 문서와 소스를 따른 것이며, 실제 Codex 설치본에서는 아직 실행해 보지 않았습니다.
+수동 업데이트는 `codex plugin marketplace upgrade pota-harness` 뒤 `/hooks`에서 다시 승인합니다(설치된 경우 Pota의 `SessionStart` auto-update도 백그라운드에서 실행되며, 다음 세션에서 재시작과 필요 시 `/hooks` 재승인을 안내하는 1회성 알림을 표시합니다). 제거는 `/plugins`에서 플러그인을 열고 "Uninstall plugin"을 고릅니다. 이 Codex 절차는 Codex 문서와 소스를 따른 것이며, 실제 Codex 설치본에서는 아직 실행해 보지 않았습니다.
 
 ### Antigravity CLI
 
@@ -59,7 +61,7 @@ codex plugin marketplace add comento/pota-harness
 agy plugin install https://github.com/comento/pota-harness
 ```
 
-업데이트는 같은 명령을 다시 실행합니다. Antigravity 문서는 다시 설치하면 설치된 사본을 교체한다고 설명합니다. 제거는 `agy plugin uninstall pota`입니다. `agy` 1.5.6 이상을 권장합니다. Antigravity는 CLI만 지원하고 Antigravity IDE는 지원하지 않습니다. 플러그인은 로컬 `pota-dag` MCP 서버(루트 `mcp_config.json`)도 등록하며, 이 서버가 [DAG 패널](#dag-panel)을 보여 줍니다.
+수동 업데이트는 같은 명령을 다시 실행합니다(설치된 경우 Pota의 `SessionStart` auto-update도 백그라운드에서 실행합니다). Antigravity 문서는 다시 설치하면 설치된 사본을 교체한다고 설명합니다. 제거는 `agy plugin uninstall pota`입니다. `agy` 1.5.6 이상을 권장합니다. Antigravity는 CLI만 지원하고 Antigravity IDE는 지원하지 않습니다. 플러그인은 로컬 `pota-dag` MCP 서버(루트 `mcp_config.json`)도 등록하며, 이 서버가 [DAG 패널](#dag-panel)을 보여 줍니다.
 
 ### What each host gets
 
@@ -198,7 +200,7 @@ script, template, agent, model guidance는 호스트의 플러그인 사본에 �
 
 아래의 `pota <command>`는 세션 시작의 `Pota CLI:` 줄에 나온 경로로 실행하는 `node "<pluginRoot>/scripts/pota.mjs" <command>`입니다([Running the Pota CLI](#running-the-pota-cli) 참고).
 
-- `pota doctor [--json]`: 이 플러그인 사본과 `~/.pota`를 읽기만 하는 진단입니다. 버전, `pluginRoot`, Node.js(18 이상), `POTA_HOME` 쓰기 가능 여부, 이 사본의 버전 표면 4개 일치 여부, 필수 파일, 1.x 설치본(`none`, `present <version>`, `blocked <reason>`), 호스트별 마지막 제거 보고서(남긴 경로와 수동 명령 포함), comment-checker 상태를 보여 줍니다. 다른 호스트의 사본과 비교하지 않습니다. 검사가 실패하면 exit 1, 사용법 오류는 exit 2입니다.
+- `pota doctor [--json]`: 이 플러그인 사본과 `~/.pota`를 읽기만 하는 진단입니다. 버전, `pluginRoot`, Node.js(18 이상), `POTA_HOME` 쓰기 가능 여부, 이 사본의 버전 표면 4개 일치 여부, 필수 파일, 1.x 설치본(`none`, `present <version>`, `blocked <reason>`), 호스트별 마지막 제거 보고서(남긴 경로와 수동 명령 포함), 비차단 `plugin-auto-update:` 및 `comment-checker:` 상태 줄을 보여 줍니다. 다른 호스트의 사본과 비교하지 않습니다. 검사가 실패하면 exit 1, 사용법 오류는 exit 2입니다.
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 1.x 설치본 제거를 직접 실행합니다. `status`는 실행하면 할 일과 마지막 보고서를 보여 줍니다. `run`은 `--host <host>` 또는 `--all`(플러그인을 아직 설치하지 않은 호스트까지 모든 호스트)이 필요하고, `--dry-run`은 아무것도 바꾸지 않고 계획만 보여 줍니다. 제거가 거부되면 exit 1, 사용법 오류는 exit 2입니다.
 - `pota toolcheck`: 저장소 스택과 필요한 LSP·검증 도구를 확인하며, 승인된 지원 installer만 실행합니다.
 - `pota cleanup --root <repo>`: 기본값은 legacy 프로젝트 로컬 `.pota` 잔여물을 읽기 전용으로 보고합니다. `--yes`는 유효한 활성 상태를 사용자 홈 저장소로 조정·이관하고 알려진 상태/lock/tool 잔여물만 제거하며, 알 수 없는 파일은 보존하고 비었을 때만 디렉터리를 정리합니다. `state.lock`은 이 host에서 owner 프로세스가 종료된 유효한 lock 레코드일 때만 삭제하고, 격리된 `state.lock.stale.*` 파일은 유효한 레코드의 nonce가 파일 이름과 일치할 때만 삭제합니다. owner가 살아 있거나 다른 host의 lock, 파싱할 수 없는 lock은 보존하고 `preservedReasons`에 사유를 남깁니다. `--help`와 `--version`은 exit 0, 사용법 오류는 exit 2, 실행 오류는 `Pota cleanup error:` 한 줄과 exit 1입니다.
@@ -224,15 +226,17 @@ Pota는 데이터를 `POTA_HOME`(기본 `~/.pota`) 아래에 두고, 모든 호�
 ```text
 ~/.pota/
   projects/                 goal 상태
-  config.json               사용자 설정 ("commentChecker", "modelCeiling")
+  config.json               사용자 설정 ("commentChecker", "modelCeiling", "pluginAutoUpdate")
   tools/comment-checker/    comment-checker 바이너리(고정 release)
+  plugin-update/            플러그인 auto-update 상태, lock, 1회성 업데이트 알림
   migration/                1.x 설치본 제거의 보고서와 상태
   hosts/antigravity/        Antigravity 세션 파일(다음 프롬프트를 기다리는 hook 메시지)
   hosts/antigravity-dag/    workspaces.json: DAG MCP App이 쓰는 최근 활성 워크스페이스(Antigravity, Codex)
   install/, update/         1.x npm 설치본이 남긴 것. 제거가 끝나면 없어짐
 ```
 
-- 1.x 설정: `config.json`의 `"autoUpgrade"`는 무시합니다. Pota는 더 이상 스스로 업그레이드하지 않습니다.
+- 1.x 설정: `config.json`의 `"autoUpgrade"`는 무시합니다. Pota는 더 이상 1.x npm 설치본을 스스로 업그레이드하지 않습니다.
+- 플러그인 auto-update: 호스트에 Pota가 설치되어 있으면 `SessionStart`가 분리 프로세스로 최대 6시간마다(실패 시 1시간~24시간 지수 backoff) 원격 버전을 확인하고, 해당 호스트의 자체 플러그인 명령(`claude plugin marketplace update pota-harness` + `claude plugin update pota@pota-harness`, `codex plugin marketplace upgrade pota-harness`, 또는 `agy plugin install https://github.com/comento/pota-harness`)으로 현재 호스트에 설치된 Pota 플러그인만 자동 업데이트합니다. 미설치 호스트에는 새로 설치하지 않고, 다운그레이드하지 않으며, 로컬 저장소 체크아웃에서는 실행하지 않고, 플러그인 사본 내부에는 아무것도 쓰지 않습니다. 상태·lock·1회성 알림은 `~/.pota/plugin-update/`에 저장되며, 업데이트가 완료되면 다음 세션에 세션 재시작(Codex는 필요 시 `/hooks` 재승인 포함)을 안내하는 1회성 알림이 나옵니다. `pota doctor`가 `plugin-auto-update:` 요약 줄을 출력하며, `POTA_PLUGIN_AUTO_UPDATE=0`(`false`, `off`, `no`도 가능) 또는 `~/.pota/config.json`의 `"pluginAutoUpdate": false`로 끌 수 있습니다.
 - 주석 검사: 편집이 성공하면(Claude Code `Write`/`Edit`/`MultiEdit`, Codex `apply_patch`와 편집 도구) PostToolUse hook이 바뀐 내용을 [comment-checker](https://github.com/code-yeongyu/go-claude-code-comment-checker)(MIT)로 검사합니다. 불필요한 주석이 보고되면 `decision: "block"`을 돌려줘 에이전트가 주석을 지우거나 필요한 이유를 설명하게 합니다. npm 의존성은 추가하지 않습니다. 호스트 hook의 세션 시작이 분리 프로세스로 현재 플랫폼(darwin/linux x64·arm64, windows x64)용 고정 v0.8.2 release를 내려받고, 고정된 SHA256을 검증해 OS `tar`로 `~/.pota/tools/comment-checker/`에 풉니다. 다운로드가 실패하면 이후 세션 시작에서 backoff를 두고 다시 시도합니다. 다운로드가 성공하기 전까지 편집은 검사 없이 통과하며, 검사기 오류나 7초를 넘는 검사도 통과합니다. `pota doctor`가 상태를 한 줄로 보여 주고, `POTA_COMMENT_CHECKER=0`(`false`, `off`, `no`도 가능) 또는 `~/.pota/config.json`의 `"commentChecker": false`는 검사와 다운로드를 모두 끕니다.
 - main 모델 확인: 세션의 main 모델이 stronger tier 미만이면 `SessionStart`가 `Pota main model:` 줄과 1회 알림을 추가합니다. Heavy Path task가 있는 goal에서만(Quick·Light Path는 main 모델로 진행) 계획·트리아지와 최종 리뷰는 stronger tier 이상으로 위임하고 기록해야 하며(리뷰는 `goal assign … --kind review`), 기록이 없으면 `triage-plan` 완료와 `goal finish`가 거부됩니다. 우회는 `--allow-main-model <reason>`입니다. 모델 값이 없거나 인식되지 않으면 동작하지 않습니다. `POTA_MAIN_MODEL_GATE=0`으로 끕니다.
 - 모델 상한: 계정에서 상위 tier를 쓸 수 없거나 쓰지 않을 때(구독 등급, 조직 정책, usage credits) `POTA_MODEL_CEILING=stronger`(또는 `balanced`, `opus`·`sonnet` 같은 모델 이름도 가능)를 설정하거나 `~/.pota/config.json`에 `"modelCeiling": "stronger"`를 적습니다. 환경변수가 우선이고, `config.json`은 모든 hook과 CLI 호출이 똑같이 읽는 위치입니다. 설정하면 `SessionStart`가 `Pota model ceiling:` 줄을 추가하고, 상한보다 높은 tier는 상한 tier의 모델을 쓰며, Heavy 설계 게이트가 그 모델을 통과시키고, main 모델 확인은 상한이 적용된 stronger tier를 기준으로 합니다. 설정이 없으면 동작은 그대로이고, 잘못된 값은 상한 없이 알림만 냅니다.

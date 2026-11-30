@@ -17,6 +17,8 @@ Pota は tool readiness も作業の一部として扱います。LSP、typechec
 
 Pota は Claude Code、Codex(ChatGPT Desktop を含む)、Antigravity CLI の plugin です。この repository の root が plugin で、`main` branch がリリース版です。各 host は自分の plugin command で自分の copy を install・update・削除し、その copy がその host の runtime になります。hooks、skills、CLI はすべてその copy から実行されます。host ごとに version が違っていてもよく、Pota は version を互いに比較しません。`~/.pota/projects/` の goal state はすべての host で共有されます。
 
+host に Pota が install されている場合、`SessionStart` が background で最大 6 時間ごと(失敗時は 1 時間〜24 時間の指数 backoff)に新しい version を確認し、その host 自身の plugin command を使って **現在の host に install されている Pota plugin だけ** を自動更新(auto-update)します。Pota が install されていない host に新規 install することはなく、downgrade もせず、local repository checkout から起動した場合も動作しません。update に成功すると、次の session で新しい version を適用するため session を再起動するよう促す 1 回限りの通知が表示されます(Codex では必要に応じて `/hooks` で hook を再承認するよう案内します)。状態は `~/.pota/plugin-update/` に保存され、`pota doctor` が `plugin-auto-update:` の要約行を表示し、`POTA_PLUGIN_AUTO_UPDATE=0`(`false`、`off`、`no` も可)または `~/.pota/config.json` の `"pluginAutoUpdate": false` で無効化できます。
+
 ### Claude Code
 
 ```sh
@@ -24,7 +26,7 @@ claude plugin marketplace add comento/pota-harness
 claude plugin install pota@pota-harness
 ```
 
-session 内では `/plugin marketplace add comento/pota-harness` と `/plugin install pota@pota-harness` で同じことができます。Claude Code は third-party marketplace を既定では自動更新しないため、手動で update して session を再起動します。
+session 内では `/plugin marketplace add comento/pota-harness` と `/plugin install pota@pota-harness` で同じことができます。Claude Code 自体は third-party marketplace を既定では自動更新しませんが、install 後は Pota の `SessionStart` auto-update が background で下の command を実行し、手動で update して session を再起動することもできます:
 
 ```sh
 claude plugin marketplace update pota-harness
@@ -51,7 +53,7 @@ codex plugin marketplace add comento/pota-harness
 
 plugin は local の `pota-dag` MCP server(`.codex-plugin/mcp.json`)も登録し、これが Codex と ChatGPT Desktop に [DAG パネル](#dag-panel)を表示します。
 
-update は `codex plugin marketplace upgrade pota-harness` の後、`/hooks` で再び承認します。削除は `/plugins` で plugin を開き "Uninstall plugin" を選びます。この Codex の手順は Codex の文書と source に基づくもので、実際の Codex install ではまだ実行していません。
+手動 update は `codex plugin marketplace upgrade pota-harness` の後、`/hooks` で再び承認します(install 済みの場合は Pota の `SessionStart` auto-update も background で実行され、次の session で再起動と必要に応じた `/hooks` での再承認を求める 1 回限りの通知を表示します)。削除は `/plugins` で plugin を開き "Uninstall plugin" を選びます。この Codex の手順は Codex の文書と source に基づくもので、実際の Codex install ではまだ実行していません。
 
 ### Antigravity CLI
 
@@ -59,7 +61,7 @@ update は `codex plugin marketplace upgrade pota-harness` の後、`/hooks` で
 agy plugin install https://github.com/comento/pota-harness
 ```
 
-update は同じ command をもう一度実行します。Antigravity の文書では、再 install は install 済みの copy を置き換えると説明されています。削除は `agy plugin uninstall pota` です。`agy` 1.5.6 以上を推奨します。対応するのは Antigravity CLI だけで、Antigravity IDE には対応しません。plugin は local の `pota-dag` MCP server(root の `mcp_config.json`)も登録し、これが [DAG パネル](#dag-panel)を表示します。
+手動 update は同じ command をもう一度実行します(install 済みの場合は Pota の `SessionStart` auto-update も background で実行します)。Antigravity の文書では、再 install は install 済みの copy を置き換えると説明されています。削除は `agy plugin uninstall pota` です。`agy` 1.5.6 以上を推奨します。対応するのは Antigravity CLI だけで、Antigravity IDE には対応しません。plugin は local の `pota-dag` MCP server(root の `mcp_config.json`)も登録し、これが [DAG パネル](#dag-panel)を表示します。
 
 ### What each host gets
 
@@ -189,7 +191,7 @@ root files は短く保ち、詳細は `docs/` に移すことで、agents が�
 
 以下の `pota <command>` は、session start の `Pota CLI:` 行に出た path で実行する `node "<pluginRoot>/scripts/pota.mjs" <command>` です([Running the Pota CLI](#running-the-pota-cli) を参照)。
 
-- `pota doctor [--json]`: この plugin copy と `~/.pota` を読むだけの診断です。version、`pluginRoot`、Node.js(18 以上)、`POTA_HOME` に書き込めるか、この copy の 4 つの version surface が一致するか、必須 files、1.x install(`none`、`present <version>`、`blocked <reason>`)、host ごとの最後の削除 report(残した path と手動 command を含む)、comment-checker の状態を表示します。他の host の copy とは比較しません。check が失敗すると exit 1、usage error は exit 2 です。
+- `pota doctor [--json]`: この plugin copy と `~/.pota` を読むだけの診断です。version、`pluginRoot`、Node.js(18 以上)、`POTA_HOME` に書き込めるか、この copy の 4 つの version surface が一致するか、必須 files、1.x install(`none`、`present <version>`、`blocked <reason>`)、host ごとの最後の削除 report(残した path と手動 command を含む)、非失敗の `plugin-auto-update:` と `comment-checker:` の状態行を表示します。他の host の copy とは比較しません。check が失敗すると exit 1、usage error は exit 2 です。
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 1.x install の削除を手動で実行します。`status` は実行した場合の内容と最後の report を表示します。`run` には `--host <host>` か `--all`(plugin をまだ入れていない host も含むすべての host)が必要で、`--dry-run` は何も変えずに計画だけを表示します。削除が拒否されると exit 1、usage error は exit 2 です。
 - `pota toolcheck`: repository stacks と required tools を確認し、承認済み supported installer だけを実行します。それ以外は `installer-unavailable` です。
 - `pota cleanup --root <repo>`: 既定では legacy project-local `.pota` residue を read-only で報告します。`--yes` は valid active state を user-home store に移行・調整し、known state/lock/tool residue のみ削除し、unknown files を保持して空の場合だけ directory を削除します。
@@ -211,15 +213,17 @@ Pota は data を `POTA_HOME`(既定 `~/.pota`)の下に置き、すべての ho
 ```text
 ~/.pota/
   projects/                 goal state
-  config.json               user settings ("commentChecker", "modelCeiling")
+  config.json               user settings ("commentChecker", "modelCeiling", "pluginAutoUpdate")
   tools/comment-checker/    comment-checker バイナリ(固定 release)
+  plugin-update/            plugin auto-update の状態、lock、1 回限りの更新通知
   migration/                1.x install 削除の report と状態
   hosts/antigravity/        Antigravity の session files(次の prompt を待つ hook message)
   hosts/antigravity-dag/    workspaces.json: DAG MCP App 用の最近 active だった workspace(Antigravity と Codex)
   install/, update/         1.x の npm install が残したもの。削除が終わるとなくなる
 ```
 
-- 1.x の設定: `config.json` の `"autoUpgrade"` は無視します。Pota はもう自分で upgrade しません。
+- 1.x の設定: `config.json` の `"autoUpgrade"` は無視します。Pota はもう 1.x npm install を自分で更新しません。
+- plugin auto-update: host に Pota が install されている場合、`SessionStart` が分離プロセスで最大 6 時間ごと(失敗時は 1 時間〜24 時間の指数 backoff)にリモート version を確認し、その host 自身の plugin command(`claude plugin marketplace update pota-harness` + `claude plugin update pota@pota-harness`、`codex plugin marketplace upgrade pota-harness`、または `agy plugin install https://github.com/comento/pota-harness`)で現在の host に install されている Pota plugin だけを自動更新します。未 install の host に新規 install することはなく、downgrade もせず、local repository checkout からは実行せず、plugin copy の中にも書き込みません。状態・lock・1 回限りの通知は `~/.pota/plugin-update/` に保存され、update に成功すると次の session で session の再起動(Codex では必要に応じて `/hooks` での再承認を含む)を求める 1 回限りの通知が表示されます。`pota doctor` が `plugin-auto-update:` 要約行を表示し、`POTA_PLUGIN_AUTO_UPDATE=0`(`false`、`off`、`no` も可)または `~/.pota/config.json` の `"pluginAutoUpdate": false` で無効化できます。
 - コメントチェック: 編集が成功すると(Claude Code `Write`/`Edit`/`MultiEdit`、Codex `apply_patch` と編集ツール)、PostToolUse hook が変更内容を [comment-checker](https://github.com/code-yeongyu/go-claude-code-comment-checker)(MIT)で検査します。不要なコメントが報告されると `decision: "block"` を返し、エージェントにコメントの削除か必要な理由の説明を求めます。npm 依存は追加しません。host hook の session start が分離プロセスで現在のプラットフォーム(darwin/linux x64・arm64、windows x64)用の固定 v0.8.2 release をダウンロードし、固定 SHA256 を検証して OS の `tar` で `~/.pota/tools/comment-checker/` に展開します。ダウンロードに失敗すると、後の session start が backoff を置いて再試行します。ダウンロードが成功するまで編集は検査なしで通過し、チェッカーのエラーや 7 秒を超える検査も通過します。`pota doctor` が状態を 1 行で表示し、`POTA_COMMENT_CHECKER=0`(`false`、`off`、`no` も可)または `~/.pota/config.json` の `"commentChecker": false` で検査とダウンロードを両方無効にします。
 - main model チェック: セッションの main model が stronger tier 未満の場合、`SessionStart` は `Pota main model:` 行と 1 回の通知を追加します。Heavy Path の task がある goal に限り(Quick・Light Path は main model のまま進めます)、計画・トリアージと最終レビューは stronger tier 以上に委任して記録する必要があり(レビューは `goal assign … --kind review`)、記録がなければ `triage-plan` の完了と `goal finish` は拒否されます。回避は `--allow-main-model <reason>` です。model 値がない、または認識できない場合は動作しません。`POTA_MAIN_MODEL_GATE=0` で無効にできます。
 - model ceiling: アカウントで上位 tier を使えない、または使わない場合(サブスクリプション、組織ポリシー、usage credits)は `POTA_MODEL_CEILING=stronger`(または `balanced`。`opus` や `sonnet` などの model 名も可)を設定するか、`~/.pota/config.json` に `"modelCeiling": "stronger"` を書きます。環境変数が優先され、`config.json` はすべての hook と CLI 呼び出しが同じ値を読む場所です。設定すると `SessionStart` が `Pota model ceiling:` 行を追加し、ceiling より上の tier は ceiling tier の model を使い、Heavy 設計ゲートはその model を通し、main model チェックは ceiling 適用後の stronger tier を基準にします。設定がなければ動作は変わらず、無効な値は ceiling なしとして通知されます。

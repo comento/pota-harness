@@ -62,6 +62,7 @@ test("a healthy plugin copy passes with English labels and exit 0, as text and a
     assert.equal(line(lines, "OK required files"), "OK required files: present");
     assert.equal(line(lines, "OK legacy install"), "OK legacy install: none");
     assert.equal(line(lines, "OK legacy migration"), "OK legacy migration: none");
+    assert.equal(lines.at(-2), "plugin-auto-update: enabled (no checks recorded yet)");
     assert.equal(lines.at(-1), "comment-checker: disabled");
 
     const text = doctorCli(root, env);
@@ -71,9 +72,49 @@ test("a healthy plugin copy passes with English labels and exit 0, as text and a
     const parsed = JSON.parse(json.stdout);
     assert.equal(parsed.ok, true);
     assert.equal(parsed.version, "2.0.0");
+    assert.equal(parsed.pluginAutoUpdate, "enabled (no checks recorded yet)");
     assert.equal(await realpath(parsed.pluginRoot), await realpath(root));
     assert.deepEqual(parsed.checks.map((check) => check.label), ["node", "potaHome", "version surfaces", "required files", "legacy install", "legacy migration"]);
     assert.equal(doctorCli(root, env, "--bogus").status, 2);
+  });
+});
+
+test("doctor reports plugin-auto-update opt-out and recorded host states without affecting ok", async () => {
+  await withPlugin(async ({ env, root }) => {
+    const disabledEnv = await runDoctor({ env: { ...env, POTA_PLUGIN_AUTO_UPDATE: "0", POTA_AUTO_UPGRADE: "1" }, pluginRoot: root });
+    assert.equal(disabledEnv.ok, true);
+    assert.equal(disabledEnv.pluginAutoUpdate, "disabled");
+    assert.equal(formatDoctor(disabledEnv).at(-2), "plugin-auto-update: disabled");
+
+    // 1.x autoUpgrade is ignored; pluginAutoUpdate: false disables
+    await mkdir(env.POTA_HOME, { recursive: true });
+    await writeFile(join(env.POTA_HOME, "config.json"), JSON.stringify({ autoUpgrade: false }));
+    assert.equal((await runDoctor({ env, pluginRoot: root })).pluginAutoUpdate, "enabled (no checks recorded yet)");
+    await writeFile(join(env.POTA_HOME, "config.json"), JSON.stringify({ pluginAutoUpdate: false }));
+    assert.equal((await runDoctor({ env, pluginRoot: root })).pluginAutoUpdate, "disabled");
+    await rm(join(env.POTA_HOME, "config.json"));
+
+    const updateDir = join(env.POTA_HOME, "plugin-update");
+    await mkdir(updateDir, { recursive: true });
+    await writeFile(join(updateDir, "state-claude.json"), JSON.stringify({
+      schemaVersion: 1,
+      host: "claude",
+      currentVersion: "2.6.5",
+      lastStatus: "updated",
+    }));
+    await writeFile(join(updateDir, "state-codex.json"), JSON.stringify({
+      schemaVersion: 1,
+      host: "codex",
+      currentVersion: "2.6.4",
+      lastStatus: "failed",
+      lastError: "network timeout",
+    }));
+    const recorded = await runDoctor({ env, pluginRoot: root });
+    assert.equal(recorded.ok, true, "plugin-auto-update failures never fail doctor");
+    assert.equal(recorded.pluginAutoUpdate, "claude updated 2.6.5, codex failed (network timeout)");
+    const lines = formatDoctor(recorded);
+    assert.equal(lines.at(-2), "plugin-auto-update: claude updated 2.6.5, codex failed (network timeout)");
+    assert.equal(lines.at(-1), "comment-checker: disabled");
   });
 });
 
