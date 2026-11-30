@@ -74,6 +74,25 @@ test("every readme has the host feature table and names the Antigravity IDE as u
   }
 });
 
+test("every readme documents the 3-host plugin auto-update controls, state directory, and doctor line", async () => {
+  for (const path of readmes) {
+    const readme = await read(path);
+    const install = section(readme, "## Install");
+    for (const needle of [
+      "POTA_PLUGIN_AUTO_UPDATE=0",
+      '"pluginAutoUpdate": false',
+      "~/.pota/plugin-update/",
+      "plugin-auto-update:",
+      "auto-update",
+    ]) {
+      assert.ok(readme.includes(needle), `${path} ${needle}`);
+      assert.ok(install.includes(needle), `${path} ## Install ${needle}`);
+    }
+    assert.match(readme, /config\.json[^\n]*"pluginAutoUpdate"/, `${path} config.json lists pluginAutoUpdate`);
+    assert.match(readme, /^\s+plugin-update\/\s+/m, `${path} POTA_HOME tree lists plugin-update/`);
+  }
+});
+
 test("no readme documents the removed npm installer", async () => {
   for (const path of readmes) {
     const readme = await read(path);

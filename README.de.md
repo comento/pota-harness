@@ -17,6 +17,8 @@ Pota behandelt tool readiness ebenfalls als Teil der Arbeit. LSP, typecheck, lin
 
 Pota ist ein Plugin für Claude Code, Codex (einschließlich ChatGPT Desktop) und die Antigravity-CLI. Die Wurzel dieses Repositorys ist das Plugin, und der Branch `main` ist die veröffentlichte Version. Jeder Host installiert, aktualisiert und entfernt seine eigene Kopie mit seinen eigenen Plugin-Befehlen, und diese Kopie ist die Runtime des Hosts: Hooks, Skills und CLI laufen aus ihr. Kopien auf verschiedenen Hosts dürfen unterschiedliche Versionen haben; Pota vergleicht sie nicht. Der goal state in `~/.pota/projects/` wird von allen Hosts geteilt.
 
+Sobald Pota auf einem Host installiert ist, prüft `SessionStart` im Hintergrund höchstens alle 6 Stunden (mit exponentiellem Backoff von 1 h bis 24 h bei Fehlern) auf neuere Versionen und führt per eigenem Plugin-Befehl des Hosts ein auto-update **nur für das auf dem aktuellen Host installierte Pota-Plugin** durch. Es installiert Pota niemals auf einem Host ohne bestehende Installation, führt keine Downgrades durch und läuft nie aus einem lokalen Repository-Checkout. War ein Update erfolgreich, zeigt die nächste Sitzung einen einmaligen Hinweis zum Neustart der Sitzung (bei Codex außerdem bei Bedarf zur erneuten Freigabe der Hooks in `/hooks`). Der Zustand liegt in `~/.pota/plugin-update/`, `pota doctor` zeigt die Zusammenfassungszeile `plugin-auto-update:`, und `POTA_PLUGIN_AUTO_UPDATE=0` (auch `false`, `off` oder `no`) oder `"pluginAutoUpdate": false` in `~/.pota/config.json` schaltet es ab.
+
 ### Claude Code
 
 ```sh
@@ -24,7 +26,7 @@ claude plugin marketplace add comento/pota-harness
 claude plugin install pota@pota-harness
 ```
 
-In einer Sitzung sind dieselben Schritte `/plugin marketplace add comento/pota-harness` und `/plugin install pota@pota-harness`. Claude Code aktualisiert Marketplaces von Drittanbietern standardmäßig nicht automatisch; aktualisieren Sie daher von Hand und starten Sie die Sitzung neu:
+In einer Sitzung sind dieselben Schritte `/plugin marketplace add comento/pota-harness` und `/plugin install pota@pota-harness`. Claude Code selbst aktualisiert Marketplaces von Drittanbietern standardmäßig nicht automatisch; nach der Installation übernimmt Potas `SessionStart`-auto-update dies im Hintergrund, oder Sie aktualisieren von Hand und starten die Sitzung neu:
 
 ```sh
 claude plugin marketplace update pota-harness
@@ -51,7 +53,7 @@ Danach in der Codex-TUI:
 
 Das Plugin registriert außerdem den lokalen MCP-Server `pota-dag` (`.codex-plugin/mcp.json`), der das [DAG-Panel](#dag-panel) in Codex und ChatGPT Desktop anzeigt.
 
-Zum Aktualisieren `codex plugin marketplace upgrade pota-harness` ausführen und die Hooks in `/hooks` erneut freigeben. Zum Deinstallieren das Plugin in `/plugins` öffnen und "Uninstall plugin" wählen. Diese Codex-Schritte folgen der Codex-Dokumentation und dem Quellcode; sie wurden noch nicht an einer echten Codex-Installation ausgeführt.
+Zum manuellen Aktualisieren `codex plugin marketplace upgrade pota-harness` ausführen und die Hooks in `/hooks` erneut freigeben (sofern installiert, führt Potas `SessionStart`-auto-update dies ebenfalls im Hintergrund aus und zeigt in der nächsten Sitzung einen einmaligen Hinweis zum Neustart und zur erneuten Freigabe in `/hooks` bei Bedarf). Zum Deinstallieren das Plugin in `/plugins` öffnen und "Uninstall plugin" wählen. Diese Codex-Schritte folgen der Codex-Dokumentation und dem Quellcode; sie wurden noch nicht an einer echten Codex-Installation ausgeführt.
 
 ### Antigravity CLI
 
@@ -59,7 +61,7 @@ Zum Aktualisieren `codex plugin marketplace upgrade pota-harness` ausführen und
 agy plugin install https://github.com/comento/pota-harness
 ```
 
-Zum Aktualisieren denselben Befehl erneut ausführen; laut Antigravity-Dokumentation ersetzt eine Neuinstallation die installierte Kopie. Deinstallieren mit `agy plugin uninstall pota`. Empfohlen ist `agy` 1.5.6 oder neuer. Unterstützt wird nur die Antigravity-CLI, nicht die Antigravity-IDE. Das Plugin registriert außerdem den lokalen MCP-Server `pota-dag` (`mcp_config.json` im Wurzelverzeichnis), der das [DAG-Panel](#dag-panel) anzeigt.
+Zum manuellen Aktualisieren denselben Befehl erneut ausführen (sofern installiert, führt Potas `SessionStart`-auto-update dies ebenfalls im Hintergrund aus); laut Antigravity-Dokumentation ersetzt eine Neuinstallation die installierte Kopie. Deinstallieren mit `agy plugin uninstall pota`. Empfohlen ist `agy` 1.5.6 oder neuer. Unterstützt wird nur die Antigravity-CLI, nicht die Antigravity-IDE. Das Plugin registriert außerdem den lokalen MCP-Server `pota-dag` (`mcp_config.json` im Wurzelverzeichnis), der das [DAG-Panel](#dag-panel) anzeigt.
 
 ### What each host gets
 
@@ -189,7 +191,7 @@ Für geringe Tokenkosten entsteht zuerst ein test contract aus Anforderungen, In
 
 Unten steht `pota <command>` für `node "<pluginRoot>/scripts/pota.mjs" <command>` mit dem Pfad aus der Zeile `Pota CLI:` des Sitzungsstarts (siehe [Running the Pota CLI](#running-the-pota-cli)).
 
-- `pota doctor [--json]`: schreibgeschützte Diagnose dieser Plugin-Kopie und von `~/.pota`: Version, `pluginRoot`, Node.js (18 oder neuer), ob `POTA_HOME` beschreibbar ist, ob die vier Versionsflächen dieser Kopie übereinstimmen, Pflichtdateien, die 1.x-Installation (`none`, `present <version>` oder `blocked <reason>`), der letzte Entfernungsbericht pro Host mit behaltenen Pfaden und manuellen Befehlen sowie der comment-checker-Zustand. Kopien anderer Hosts werden nie verglichen. Exit 1, wenn eine Prüfung fehlschlägt, 2 bei einem Bedienungsfehler.
+- `pota doctor [--json]`: schreibgeschützte Diagnose dieser Plugin-Kopie und von `~/.pota`: Version, `pluginRoot`, Node.js (18 oder neuer), ob `POTA_HOME` beschreibbar ist, ob die vier Versionsflächen dieser Kopie übereinstimmen, Pflichtdateien, die 1.x-Installation (`none`, `present <version>` oder `blocked <reason>`), der letzte Entfernungsbericht pro Host mit behaltenen Pfaden und manuellen Befehlen sowie die nicht fehlschlagenden Statuszeilen `plugin-auto-update:` und `comment-checker:`. Kopien anderer Hosts werden nie verglichen. Exit 1, wenn eine Prüfung fehlschlägt, 2 bei einem Bedienungsfehler.
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: führt das Entfernen der 1.x-Installation von Hand aus. `status` zeigt, was ein Lauf tun würde, und die letzten Berichte; `run` braucht `--host <host>` oder `--all` (alle Hosts, auch solche ohne Plugin), und `--dry-run` zeigt den Plan, ohne etwas zu ändern. Exit 1, wenn das Entfernen abgelehnt wird, 2 bei einem Bedienungsfehler.
 - `pota toolcheck`: erkennt repository stacks und prüft required tools; Installation läuft nur für einen genehmigten unterstützten installer, sonst gilt `installer-unavailable`.
 - `pota cleanup --root <repo>`: meldet standardmäßig read-only legacy projektlokale `.pota`-Reste. `--yes` migriert/gleicht gültigen active state mit dem user-home store ab, entfernt nur bekannte state/lock/tool-Reste, bewahrt unbekannte Dateien und entfernt das Verzeichnis nur, wenn es leer ist.
@@ -211,15 +213,17 @@ Pota legt seine Daten unter `POTA_HOME` (Standard `~/.pota`) ab; die Plugin-Kopi
 ```text
 ~/.pota/
   projects/                 goal state
-  config.json               user settings ("commentChecker", "modelCeiling")
+  config.json               user settings ("commentChecker", "modelCeiling", "pluginAutoUpdate")
   tools/comment-checker/    comment-checker-Binary (fixierter Release)
+  plugin-update/            Zustand, Locks und einmalige Hinweise für Plugin-auto-update
   migration/                Berichte und Zustand des Entfernens der 1.x-Installation
   hosts/antigravity/        Antigravity-Sitzungsdateien (Hook-Meldungen, die auf den nächsten Prompt warten)
   hosts/antigravity-dag/    workspaces.json: zuletzt aktive Workspaces für die DAG MCP App (Antigravity und Codex)
   install/, update/         Reste der npm-Installation 1.x, bis ihr Entfernen abgeschlossen ist
 ```
 
-- 1.x-Einstellungen: `"autoUpgrade"` in `config.json` wird ignoriert; Pota aktualisiert sich nicht mehr selbst.
+- 1.x-Einstellungen: `"autoUpgrade"` in `config.json` wird ignoriert; Pota aktualisiert keine 1.x-npm-Installation mehr selbst.
+- Plugin-auto-update: Wenn Pota auf einem Host installiert ist, startet `SessionStart` einen getrennten Hintergrundprozess höchstens alle 6 Stunden (mit exponentiellem Backoff von 1 h bis 24 h bei Fehlern) und aktualisiert nur das auf dem aktuellen Host installierte Pota-Plugin über den eigenen Plugin-Befehl dieses Hosts (`claude plugin marketplace update pota-harness` + `claude plugin update pota@pota-harness`, `codex plugin marketplace upgrade pota-harness` oder `agy plugin install https://github.com/comento/pota-harness`). Es installiert niemals auf einem nicht installierten Host, führt keine Downgrades durch, läuft nie aus einem lokalen Repository-Checkout und schreibt nie in die Plugin-Kopie. Zustand, Locks und einmalige Hinweise liegen unter `~/.pota/plugin-update/`; nach einem erfolgreichen Update zeigt die nächste Sitzung einen einmaligen Hinweis zum Neustart der Sitzung (bei Codex bei Bedarf einschließlich erneuter Freigabe der Hooks in `/hooks`). `pota doctor` gibt die Zusammenfassungszeile `plugin-auto-update:` aus, und `POTA_PLUGIN_AUTO_UPDATE=0` (auch `false`, `off` oder `no`) oder `"pluginAutoUpdate": false` in `~/.pota/config.json` schaltet es ab.
 - Kommentarprüfung: Nach einer erfolgreichen Bearbeitung (Claude Code `Write`/`Edit`/`MultiEdit`, Codex `apply_patch` und Bearbeitungswerkzeuge) führt der PostToolUse-Hook [comment-checker](https://github.com/code-yeongyu/go-claude-code-comment-checker) (MIT) auf dem geänderten Text aus und gibt bei überflüssigen Kommentaren `decision: "block"` zurück, damit der Agent sie entfernt oder begründet. Es kommt keine npm-Abhängigkeit hinzu: Der Sitzungsstart eines Host-Hooks lädt in einem getrennten Prozess den fixierten Release v0.8.2 für die aktuelle Plattform (darwin/linux x64 und arm64, windows x64) herunter, prüft dessen fixierten SHA256 und entpackt ihn mit dem `tar` des Systems nach `~/.pota/tools/comment-checker/`. Ein fehlgeschlagener Download wird bei einem späteren Sitzungsstart mit Backoff wiederholt. Bis ein Download gelingt, gehen Bearbeitungen ungeprüft durch; ein Fehler des Prüfers oder eine Prüfung über 7 Sekunden geht ebenfalls durch. `pota doctor` zeigt den Zustand in einer Zeile, und `POTA_COMMENT_CHECKER=0` (auch `false`, `off` oder `no`) oder `"commentChecker": false` in `~/.pota/config.json` schaltet Prüfung und Download ab.
 - Main-model-Prüfung: Liegt das main model der Sitzung unter dem stronger tier, fügt `SessionStart` eine Zeile `Pota main model:` und einen einmaligen Hinweis hinzu. Nur bei einem goal mit einer Heavy-Path-task (Quick und Light Path laufen mit dem main model weiter) müssen Planung/Triage und das abschließende Review dann an den stronger tier oder höher delegiert und aufgezeichnet werden (das Review mit `goal assign … --kind review`); ohne diesen Eintrag werden der Abschluss von `triage-plan` und `goal finish` abgelehnt, außer mit `--allow-main-model <reason>`. Ein fehlender oder nicht erkannter model-Wert löst sie nie aus. Mit `POTA_MAIN_MODEL_GATE=0` lässt sie sich abschalten.
 - Model ceiling: Wenn das Konto die höheren tiers nicht nutzen kann oder soll (Abonnement, Organisationsrichtlinie, usage credits), setze `POTA_MODEL_CEILING=stronger` (oder `balanced`; ein model-Name wie `opus` oder `sonnet` geht ebenfalls) oder `"modelCeiling": "stronger"` in `~/.pota/config.json`. Die Umgebungsvariable hat Vorrang, und `config.json` ist der eine Ort, den alle hooks und CLI-Aufrufe gleich lesen. `SessionStart` fügt dann eine Zeile `Pota model ceiling:` hinzu, tiers über dem ceiling verwenden das model des ceiling-tier, das Heavy-Design-Gate akzeptiert dieses model, und die Main-model-Prüfung verwendet den gedeckelten stronger tier. Ohne Einstellung ändert sich nichts; ein ungültiger Wert wendet kein ceiling an und wird gemeldet.

@@ -85,6 +85,7 @@ export async function runDoctor({ env = process.env, pluginRoot = resolvePluginR
     checks,
     legacyInstall: { ...legacy, leftoverDirectories: leftovers },
     migration: reports,
+    pluginAutoUpdate: pluginAutoUpdateStatus(env, home),
     commentChecker: commentCheckerStatus(env, home),
   };
 }
@@ -101,6 +102,7 @@ export function formatDoctor(result) {
       for (const command of Array.isArray(report.manual) ? report.manual : []) lines.push(`    manual: ${command}`);
     }
   }
+  lines.push(`plugin-auto-update: ${result.pluginAutoUpdate}`);
   lines.push(`comment-checker: ${result.commentChecker}`);
   return lines;
 }
@@ -122,6 +124,37 @@ function versionSurfaces(pluginRoot) {
   if (absent.length > 0) parts.push(`absent: ${absent.join(", ")}`);
   if (invalid.length > 0) parts.push(`invalid: ${invalid.join(", ")}`);
   return { label: "version surfaces", ok, value: ok ? `${versions[0]} (${parts.join("; ")})` : parts.join("; ") };
+}
+
+// pota-plugin-auto-update.mjs를 import하지 않고 동일한 설정·파일 레이아웃을 읽기 전용으로 요약한다.
+export function pluginAutoUpdateStatus(env = process.env, home = potaHome(env)) {
+  const raw = env?.POTA_PLUGIN_AUTO_UPDATE;
+  if (typeof raw === "string" && OFF_VALUES.has(raw.trim().toLowerCase())) return "disabled";
+  const config = readJson(join(home, "config.json"));
+  if (config.status === "ok" && config.value?.pluginAutoUpdate === false) return "disabled";
+  const root = join(home, "plugin-update");
+  try {
+    const info = lstatSync(root);
+    if (info.isSymbolicLink() || !info.isDirectory()) return "unavailable (invalid plugin-update directory)";
+  } catch {
+    return "enabled (no checks recorded yet)";
+  }
+  const summaries = [];
+  for (const host of ["claude", "codex", "antigravity"]) {
+    const state = readJson(join(root, `state-${host}.json`));
+    if (state.status !== "ok" || state.value?.schemaVersion !== 1) continue;
+    const status = typeof state.value.lastStatus === "string" ? cleanInline(state.value.lastStatus, 32) : "";
+    if (!status) continue;
+    const version = typeof state.value.currentVersion === "string" ? cleanInline(state.value.currentVersion, 32) : "";
+    const lastError = typeof state.value.lastError === "string" ? cleanInline(state.value.lastError, 120) : "";
+    if (status === "failed" && lastError) summaries.push(`${host} failed (${lastError})`);
+    else summaries.push(version ? `${host} ${status} ${version}` : `${host} ${status}`);
+  }
+  return summaries.length > 0 ? summaries.join(", ") : "enabled (no checks recorded yet)";
+}
+
+function cleanInline(value, limit) {
+  return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, limit);
 }
 
 // The same on/off rule and file layout as the comment-checker module, read without importing it.

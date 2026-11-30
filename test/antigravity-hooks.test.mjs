@@ -53,6 +53,9 @@ test("camelCase input maps to the Claude payload and session-start passes the ho
     assert.equal(calls[0].event, "session-start");
     assert.equal(calls[0].options.host, "antigravity");
     assert.deepEqual(calls[0].options.commentChecker, { autoFetch: true });
+    assert.equal(calls[0].options.autoUpdate?.enabled, true);
+    assert.equal(calls[0].options.autoUpdate?.env, env);
+    assert.ok(calls[0].options.autoUpdate?.now instanceof Date);
     assert.deepEqual(calls[0].options.payload, statePayload(input));
   });
 });
@@ -68,6 +71,7 @@ test("session-start injects the capsule as one systemMessage step", async () => 
     const text = output.injectSteps[0].systemMessage.systemMessage;
     assert.match(text, /^Pota kernel: root MEMORY\.md is optional/);
     assert.match(text, /\nPota CLI: node ".*pota\.mjs" goal <command>/);
+    assert.equal(existsSync(join(env.POTA_HOME, "plugin-update")), false);
   });
 });
 
@@ -408,6 +412,7 @@ test("SessionStart injects the legacy-migration notice for the antigravity host"
     const doctor = `node "${join(resolve("."), "scripts", "pota.mjs")}" doctor`;
     assert.equal(output.injectSteps[0].systemMessage.systemMessage.split("\n").at(-1), `Pota: removed the legacy npm install (1.4.0). Details: ${doctor}`);
     assert.match(runHook(install.env, "session-start", input).output.injectSteps[0].systemMessage.systemMessage.split("\n").at(-1), /^Pota CLI: /, "shown once");
+    assert.equal(existsSync(join(install.env.POTA_HOME, "plugin-update")), false);
   } finally {
     for (const [key, value] of Object.entries(previous)) {
       if (value === undefined) delete process.env[key];
