@@ -5,8 +5,18 @@ Reference for `pota-plan` and `pota-work`. Read when writing a Light or Heavy Pa
 ## Write the Request Brief
 
 - Fill the plan's `## Request Brief` (template: `pota://templates/work-plan.md`) before finalizing triage: `Original request` verbatim, `Interpreted outcome`, `End state`, `Scope`, `Non-scope`, `Prior records`, `Assumptions`, `Implicit requirements`, `Open questions`, and `Current request (as of S0)`.
+- Optional consultation labels after `Prior records`: `Real-world observations` and `Verification split` (`Machine-verifiable` and `Human-judged`). Leave them as `none` or omit when not needed; they do not alter the 6 CLI-enforced labels.
 - Label every assumption `A<n> (evidence|inferred|confirmed): <assumption and source>`.
 - The labels are English in every locale. `Steering log` stays empty until the first steering.
+
+## Consultation handoff
+
+When work enters `pota-plan` from `pota://skills/pota-consult/SKILL.md` (or carries real-world or subjective quality criteria):
+
+- Carry over `Real-world observations` (off-repo customer/usage facts and pitfalls) and `Verification split` into `## Request Brief` without altering the 6 CLI-enforced labels.
+- Keep `Machine-verifiable` tasks open on `How`: specify the desired outcome, hard constraints, and executable checks rather than prescribing legacy step-by-step `How`.
+- Map `Human-judged` items (UI feel, discoverability, brand or policy judgment) to explicit principles, a comparison or observation aid (such as a before/after toggle or preview), and a manual `"approvalGate": true` task so machine-verifiable tasks run autonomously while human-judged checkpoints wait for user approval.
+- Pass `Real-world observations` in delegated `CONTEXT:` lines so `explorer`, `heavy-design`, and `worker` agents respect off-repo facts and pitfalls.
 
 ## End state
 

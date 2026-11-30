@@ -69,3 +69,32 @@ test("defect triage: plan Quick Path, verification, and all worker bodies pin th
   await expectTokens("skills/pota-work/SKILL.md", ["goal cancel --reason <text>"]);
   await expectTokens("skills/pota-work/recovery.md", ['goal cancel --quiet --root "<repoRoot>" --reason "<why>"']);
 });
+
+test("pota-consult mode contracts are pinned across skill, request-brief, template, and capsule", async () => {
+  await expectTokens("skills/pota-consult/SKILL.md", [
+    "pota-consult",
+    "read-only",
+    "Anti-How",
+    "Real-world observations",
+    "Verification split",
+    "Machine-verifiable",
+    "Human-judged",
+    "approvalGate",
+    "pota-plan",
+    "pota-work",
+    "pota-review",
+  ]);
+  await expectTokens("skills/pota-plan/request-brief.md", [
+    "Real-world observations",
+    "Verification split",
+    "approvalGate",
+    "pota-consult",
+  ]);
+  await expectTokens("templates/work-plan.md", [
+    "Real-world observations",
+    "Verification split",
+    "Machine-verifiable",
+    "Human-judged",
+  ]);
+  await expectTokens("scripts/pota-state-context.mjs", ["pota-consult"]);
+});
