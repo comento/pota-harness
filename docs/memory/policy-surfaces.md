@@ -13,7 +13,7 @@ Paths: skills, claude/agents, agents, templates, docs/model-guidance, README*.md
 
 | 표면 | 파일 | 비고 |
 | --- | --- | --- |
-| 스킬 본문 | `skills/pota-{memory,plan,work,review}/SKILL.md` | 정본. 세 호스트가 같은 파일을 읽는다(Claude `/pota:pota-plan`, Codex `$pota-plan`, Antigravity `/pota-plan`) |
+| 스킬 본문 | `skills/pota-{consult,memory,plan,work,review}/SKILL.md` | 정본. 세 호스트가 같은 파일을 읽는다(Claude `/pota:pota-plan`, Codex `$pota-plan`, Antigravity `/pota-plan`) |
 | 스킬 참조 | `skills/pota-plan/{planning-rules,delegation,heavy-path,request-brief}.md`, `skills/pota-work/{delegation,heavy-path,recovery,verification}.md` | 긴 절차는 여기에 둔다 |
 | agent | `claude/agents/{explorer,worker}.md` | Claude Code만 읽는다(`.claude-plugin/plugin.json` `agents`) |
 | Antigravity agent | `agents/{explorer,worker}.md` | Antigravity만 읽는다. Claude Code는 manifest에 `agents`가 있으면 루트 `agents/`를 읽지 않는다(2.1.327에서 실측) |
@@ -58,6 +58,7 @@ Paths: skills, claude/agents, agents, templates, docs/model-guidance, README*.md
 - 수동 승인 게이트(`approvalGate`) 복구 규칙: `pota goal task --status active`가 수동 승인 게이트로 실패하면 사용자 확인 없이 우회하지 말고 대기한 뒤 `pota goal gate --task <id> --off` 또는 `pota goal task --task <id> --status active --approve-gate`로 해제·승인하도록 `skills/pota-work/recovery.md`에 둔다. 게이트 task만 남았을 때(`goal ready`가 `gated`에만 id를 내고 `active`·`ready`가 빔)는 사용자에게 보고하고 기다린다는 규칙도 같은 파일에 있고, `goal ready`의 `gated` 키 설명은 `skills/pota-work/delegation.md` "Parallel Tasks"에 있다. 사용자가 대화에서 말하거나 DAG 패널에서 승인하기 전에는 `--approve-gate`·`goal gate --off`를 실행하지 않는다. `test/token-efficiency.test.mjs` "work guidance keeps gated ready tasks for the user to approve"가 강제한다.
 - 막힌 task 재시도(2.5.0): DAG 패널 HITL 제어는 `pause`/`resume`/`toggle_gate`에 `retry_task`(`taskId` 필수, app 전용 `pota_dag_action`)가 더해졌고, Claude Code mod는 막힌 task 인스펙터의 재시도 버튼이 `goal retry --task <id>`를 실행한다. 패널은 worker를 띄우지 않으므로 정책 정본 `skills/pota-work/recovery.md`가 재시도된 task를 새 worker로 dispatch하고 `goal assign`을 다시 기록하며 같은 원인이면 one-tier-up 규칙을 따르라고 정한다. 출처: `test/dag-retry-ui.test.mjs`, `test/token-efficiency.test.mjs`.
 - 끝 지점·대기·닫기(2.6.4): 정본은 `skills/pota-plan/request-brief.md` `## End state`(끝 지점이 로컬 검사를 넘으면 로드맵 끝에 `endState` 증거를 요구하는 `deliver` task)와 `skills/pota-work/verification.md` `## Waiting on External State`·`## End State and Closing`이다. 파생 표면은 `templates/work-plan.md`(`End state`, `Rule candidates`, `Implicit requirements`의 동반 산출물), `skills/pota-plan/SKILL.md` Procedure 6, `skills/pota-plan/planning-rules.md` bullet, `skills/pota-work/SKILL.md` 참조 줄, `skills/pota-review/SKILL.md` Procedure 3 하위 bullet, Stop 차단 문구(`scripts/pota-goal-policy.mjs` `WAITING`), idle UPS 캡슐 문장이다. 토큰은 `test/policy-additions.test.mjs` "end state, waiting, closing, and rule candidates …"가 고정한다. Stop 문구에는 `deploy`라는 낱말을 쓰지 않는다(`test/goal-state.test.mjs`가 게이트 task id `deploy`가 문구에 없음을 검사한다).
+- 컨설팅 모드(`pota-consult`): 정본은 `skills/pota-consult/SKILL.md`(넓은 트리거, read-only·goal-free 경계, 4단계 워크플로우, `Anti-How` 필터, `Real-world observations`, `Verification split`, `pota-plan`→설계→`pota-work`→`pota-review` 핸드오프)이고, 파생 표면은 `skills/pota-plan/request-brief.md`, `templates/work-plan.md`, `scripts/pota-state-context.mjs`(idle UPS 캡슐 힌트), README 8개다. `test/docs-package-hardening.test.mjs`(six skills)와 `test/policy-additions.test.mjs`가 강제한다.
 
 ## Policy
 

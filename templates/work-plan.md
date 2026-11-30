@@ -25,6 +25,10 @@ Describe the observable result.
 - Scope: <what this plan changes>
 - Non-scope: <what it deliberately leaves alone>
 - Prior records: <consulted plans, memory notes, and past steering, with the recurring follow-ups found | none: reason>
+- Real-world observations: <customer/usage facts not visible in the repo, and known pitfalls | none: repo-only task>
+- Verification split:
+  - Machine-verifiable (How open to AI): <automated checks, invariants, thresholds | none>
+  - Human-judged (observation aid + approvalGate): <principles doc, before/after toggle or preview, gated task | none>
 - Assumptions:
   - A1 (evidence|inferred|confirmed): <assumption and its source>
 - Implicit requirements: <security, data, and rollback items, and companion artifacts (API docs, changelog, PR body, memory notes) the request did not state | none: reason>
