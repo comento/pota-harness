@@ -71,6 +71,7 @@ export async function runAntigravityHook(event, input, { env = process.env, now 
         host: "antigravity",
         migration: { env, now },
         commentChecker: { autoFetch: true },
+        autoUpdate: { enabled: true, env, now },
         modelCeiling: resolveModelCeiling({ env, home: potaHome(env) }),
       });
       return injectStepsOutput(contextText(result));

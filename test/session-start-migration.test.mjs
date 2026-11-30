@@ -176,6 +176,7 @@ test("the hook CLI names the pota.mjs beside it and starts nothing without a kno
     }
     assert.equal(existsSync(join(env.POTA_HOME, "migration")), false, "no runner state without a host argument");
     assert.equal(existsSync(join(env.POTA_HOME, "tools")), false, "no comment-checker download without a host argument");
+    assert.equal(existsSync(join(env.POTA_HOME, "plugin-update")), false, "no plugin auto-update state without a host argument");
   } finally {
     await rm(temp, { recursive: true, force: true });
   }
@@ -215,6 +216,7 @@ test("a plugin copy whose path has a space and quotes prints a quoted, usable Po
     }
     assert.equal(existsSync(join(env.POTA_HOME, "migration")), false, "no legacy manifest, so no runner state");
     assert.equal(existsSync(join(env.POTA_HOME, "tools")), false, "the comment-checker download is off");
+    assert.equal(existsSync(join(env.POTA_HOME, "plugin-update")), false, "no plugin auto-update state outside an installed copy");
   } finally {
     await rm(temp, { recursive: true, force: true });
   }

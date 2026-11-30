@@ -21,6 +21,7 @@ import { safeMkdir } from "./pota-safe-fs.mjs";
 import { recordActiveWorkspace } from "./pota-dag-workspaces.mjs";
 import { migrationNoticeLine, sessionStartMigration } from "./pota-legacy-migration.mjs";
 import { checkPostToolUse, extractCheckRequests, startFetchWhenNeeded } from "./pota-comment-checker.mjs";
+import { sessionStartPluginAutoUpdate, updateNoticeLine } from "./pota-plugin-auto-update.mjs";
 
 const recoverableGoalStatuses = new Set(["active", "paused", "blocked"]);
 const HOOK_HOSTS = new Set(["claude", "codex"]);
@@ -35,7 +36,12 @@ if (isCliEntry()) {
   const payload = await readHookInput();
   // Only SessionStart (the capsule line) and a prompt that carries a model (the main-model floor) read the setting.
   const readsCeiling = event === "session-start" || (event === "user-prompt-submit" && payload?.model !== undefined);
-  const options = { payload, host, commentChecker: { autoFetch: host !== "unknown" } };
+  const options = {
+    payload,
+    host,
+    commentChecker: { autoFetch: host !== "unknown" },
+    autoUpdate: { enabled: host !== "unknown" },
+  };
   if (readsCeiling) options.modelCeiling = resolveModelCeiling();
   const receiptOff = process.env.POTA_CLAIM_RECEIPT;
   if (typeof receiptOff === "string" && ["0", "false", "off", "no"].includes(receiptOff.trim().toLowerCase())) {
@@ -64,6 +70,7 @@ export async function runStateResult(event = "manual", {
   host = "unknown",
   migration = {},
   commentChecker = {},
+  autoUpdate = {},
   mainModel = {},
   // The library default never reads the environment, so a developer's ceiling cannot leak into in-process callers.
   modelCeiling = NO_MODEL_CEILING,
@@ -107,7 +114,7 @@ export async function runStateResult(event = "manual", {
     if (event !== "session-start") return result;
     const withNotice = withMigrationNotice(result, ko, { ...migration, host });
     startFetchWhenNeeded(commentCheckerOptions(migration, commentChecker));
-    return withNotice;
+    return withPluginAutoUpdateNotice(withNotice, ko, pluginAutoUpdateOptions(migration, autoUpdate, host));
   }
 
   if (event === "post-tool-use") {
@@ -245,6 +252,15 @@ function commentCheckerOptions(migration, commentChecker) {
   return options;
 }
 
+// 플러그인 자동 업데이트는 migration의 env·시각·pluginRoot를 공유하되, spawn과 enabled 제어는 분리한다.
+function pluginAutoUpdateOptions(migration, autoUpdate, host) {
+  const options = { ...autoUpdate, host };
+  for (const key of ["env", "now", "pluginRoot"]) {
+    if (options[key] === undefined && migration[key] !== undefined) options[key] = migration[key];
+  }
+  return options;
+}
+
 async function promptContextResult(event, { ko, resolvedRoot, payload }) {
   const reconciled = await reconcileWorktreeState({ root: resolvedRoot });
   const state = reconciled.state;
@@ -316,6 +332,27 @@ function withMigrationNotice(result, ko, { env = process.env, now = new Date(), 
   try {
     const { notice } = sessionStartMigration({ env, now, spawn, pluginRoot, host });
     line = notice ? migrationNoticeLine({ ko, notice }) : "";
+  } catch {
+    line = "";
+  }
+  if (!line) return result;
+  return appendNotice(result, line, line);
+}
+
+// SessionStart 전용: enabled === true && host !== "unknown"일 때만 백그라운드 업데이트와 1회성 알림을 처리하며,
+// 모든 오류를 삼켜 캡슐·종료 코드를 바꾸지 않는다(fail-open).
+function withPluginAutoUpdateNotice(result, ko, { enabled = false, host = "unknown", env, now, spawn, pluginRoot } = {}) {
+  if (enabled !== true || host === "unknown") return result;
+  let line = "";
+  try {
+    const outcome = sessionStartPluginAutoUpdate({
+      host,
+      pluginRoot: pluginRoot === undefined ? resolvePluginRoot(import.meta.url) : pluginRoot,
+      env: env === undefined ? process.env : env,
+      now: now === undefined ? new Date() : now,
+      spawn,
+    });
+    line = outcome?.notice ? updateNoticeLine({ ko, notice: outcome.notice }) : "";
   } catch {
     line = "";
   }
