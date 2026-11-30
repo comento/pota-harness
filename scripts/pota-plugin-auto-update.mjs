@@ -11,6 +11,8 @@ import {
   rmSync,
   writeFileSync,
 } from "node:fs";
+
+const realpathNative = realpathSync.native ?? realpathSync;
 import { homedir, hostname } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
@@ -186,7 +188,7 @@ export function detectInstalledPlugin(host, { pluginRoot = resolvePluginRoot(imp
 
   let realPluginRoot;
   try {
-    realPluginRoot = realpathSync(resolvedPluginRoot);
+    realPluginRoot = realpathNative(resolvedPluginRoot);
   } catch {
     return { installed: false, reason: "missing-plugin-root" };
   }
@@ -204,7 +206,7 @@ function validateConfigRootAndPluginPath(configRoot, resolvedPluginRoot) {
 
   let realConfigRoot;
   try {
-    realConfigRoot = realpathSync(configRoot);
+    realConfigRoot = realpathNative(configRoot);
   } catch {
     return { ok: false, reason: "not-installed" };
   }
@@ -232,7 +234,7 @@ function detectClaudePlugin({ env, resolvedPluginRoot, realPluginRoot, version }
 
   let realCacheParent;
   try {
-    realCacheParent = realpathSync(cacheParent);
+    realCacheParent = realpathNative(cacheParent);
   } catch {
     return { installed: false, reason: "not-installed-path" };
   }
@@ -315,7 +317,7 @@ function detectCodexPlugin({ env, resolvedPluginRoot, realPluginRoot, version })
 
   let realCacheParent;
   try {
-    realCacheParent = realpathSync(cacheParent);
+    realCacheParent = realpathNative(cacheParent);
   } catch {
     return { installed: false, reason: "not-installed-path" };
   }
@@ -373,7 +375,7 @@ function detectAntigravityPlugin({ env, resolvedPluginRoot, realPluginRoot, vers
 
   let realExpectedRoot;
   try {
-    realExpectedRoot = realpathSync(expectedRoot);
+    realExpectedRoot = realpathNative(expectedRoot);
   } catch {
     return { installed: false, reason: "not-installed-path" };
   }
@@ -1330,7 +1332,7 @@ function lstatOrNull(path) {
 }
 
 function tryRealpath(path) {
-  try { return realpathSync(path); } catch { return null; }
+  try { return realpathNative(path); } catch { return null; }
 }
 
 function maxSemver(candidates) {
@@ -1386,7 +1388,7 @@ function parseCliArgs(args) {
 function isCliEntry() {
   if (!process.argv[1]) return false;
   try {
-    return realpathSync(fileURLToPath(import.meta.url)) === realpathSync(process.argv[1]);
+    return realpathNative(fileURLToPath(import.meta.url)) === realpathNative(process.argv[1]);
   } catch {
     return import.meta.url === pathToFileURL(process.argv[1]).href;
   }

@@ -542,7 +542,8 @@ import { join } from "node:path";
 const dir = process.env.CLAUDE_CONFIG_DIR;
 if (!dir) { console.error("missing CLAUDE_CONFIG_DIR"); process.exit(2); }
 const args = process.argv.slice(2);
-const cwdReal = realpathSync(process.cwd());
+const realpathNative = realpathSync.native ?? realpathSync;
+const cwdReal = realpathNative(process.cwd());
 appendFileSync(${JSON.stringify(logPath)}, JSON.stringify({ cwd: process.cwd(), cwdReal, args, dir }) + "\\n");
 const statePath = join(dir, "fake-state.json");
 const state = JSON.parse(readFileSync(statePath, "utf8"));
@@ -552,7 +553,7 @@ function isEnabledForCwd(p) {
   if (p.enabled === false) return false;
   if (p.scope === "project" || p.scope === "local") {
     if (typeof p.projectPath !== "string" || !existsSync(p.projectPath)) return false;
-    return realpathSync(p.projectPath) === cwdReal;
+    return realpathNative(p.projectPath) === cwdReal;
   }
   return true;
 }
@@ -582,7 +583,7 @@ if (noJson[0] === "plugin" && noJson[1] === "list") {
   const entry = state.plugins.find((p) => {
     if (p.id !== noJson[2]) return false;
     if (scopeArg === "project" || scopeArg === "local") {
-      return p.scope === scopeArg && typeof p.projectPath === "string" && existsSync(p.projectPath) && realpathSync(p.projectPath) === cwdReal;
+      return p.scope === scopeArg && typeof p.projectPath === "string" && existsSync(p.projectPath) && realpathNative(p.projectPath) === cwdReal;
     }
     return p.scope === "user";
   });
