@@ -59,12 +59,27 @@ test("1. isValidAgentUuid 및 deriveEffortFromModel 경계 검증", () => {
   assert.equal(isValidAgentUuid(123), false);
 
   assert.equal(deriveEffortFromModel("gemini-4-hydrogen-tiered-xhigh"), "xhigh");
+  assert.equal(deriveEffortFromModel("gemini-4-carbon-high"), "high");
   assert.equal(deriveEffortFromModel("gemini-3.8-flash-HIGH"), "high");
   assert.equal(deriveEffortFromModel("claude-sonnet-5-5-medium"), "medium");
+  assert.equal(deriveEffortFromModel("claude-opus-5-5-max"), "max");
+  assert.equal(deriveEffortFromModel("CLAUDE-SONNET-5-5-MAX"), "max");
   assert.equal(deriveEffortFromModel("gpt-oss-120b-low"), "low");
   assert.equal(deriveEffortFromModel("gemini-3.5-flash-lite"), null);
   assert.equal(deriveEffortFromModel(""), null);
   assert.equal(deriveEffortFromModel(null), null);
+
+  const carbonParsed = parseTranscriptLines(
+    `${JSON.stringify({ type: "PLANNER_RESPONSE", model: "gemini-4-carbon-high", input_tokens: 10 })}\n`,
+  );
+  assert.equal(carbonParsed?.resolvedEffort, "high");
+  assert.equal(carbonParsed?.resolvedTier, "strongest");
+
+  const maxParsed = parseTranscriptLines(
+    `${JSON.stringify({ type: "PLANNER_RESPONSE", model: "claude-opus-5-5-max", input_tokens: 10 })}\n`,
+  );
+  assert.equal(maxParsed?.resolvedEffort, "max");
+  assert.equal(maxParsed?.resolvedTier, "stronger");
 });
 
 test("2. resolveAntigravityBrainDirs 우선순위·중복 제거·환경변수 폴백 검증", async () => {
@@ -150,7 +165,7 @@ test("3. 정상 Antigravity transcript.jsonl 파싱(snake_case/camelCase, 캐시
     assert.ok(result);
     assert.equal(result.resolvedModel, "gemini-4-hydrogen-tiered-xhigh");
     assert.equal(result.resolvedEffort, "xhigh");
-    assert.equal(result.resolvedTier, "stronger");
+    assert.equal(result.resolvedTier, "balanced");
     assert.equal(result.turns, 3);
     // input=2500, cacheRead=1000 -> denom=2500 -> 1000/2500 = 0.4
     assert.deepEqual(result.tokens, {
@@ -444,7 +459,7 @@ test("7. 4 MiB tail-read 트렁케이션: 선두 잘린 줄 폐기·꼬리 파�
     assert.ok(result);
     assert.equal(result.resolvedModel, "gemini-4-hydrogen-tiered-xhigh");
     assert.equal(result.resolvedEffort, "xhigh");
-    assert.equal(result.resolvedTier, "stronger");
+    assert.equal(result.resolvedTier, "balanced");
     assert.equal(result.turns, 2);
     assert.deepEqual(result.tokens, {
       input: 1000,

@@ -68,17 +68,25 @@ test("model tiers classify aliases, full IDs, and unknown values per host", () =
     ["gemini-3.5-flash-lite", "fast", "antigravity"],
     ["gemini-3.8-flash-medium", "balanced", "antigravity"],
     ["gpt-oss-120b-medium", "balanced", "antigravity"],
-    ["gemini-4-hydrogen-tiered-xhigh", "stronger", "antigravity"],
+    ["gemini-4-hydrogen-tiered-xhigh", "balanced", "antigravity"],
+    ["gemini-4-hydrogen-high", "balanced", "antigravity"],
     ["gemini-4-neon-high", "stronger", "antigravity"],
+    ["gemini-pro-orchestrator", "stronger", "antigravity"],
+    ["gemini-pro-orchestrator-argon", "stronger", "antigravity"],
     ["gemini-pro-orchestrator-neon", "stronger", "antigravity"],
     ["gemini-4-argon-high", "strongest", "antigravity"],
+    ["gemini-4-carbon-low", "strongest", "antigravity"],
+    ["gemini-4-carbon-medium", "strongest", "antigravity"],
+    ["gemini-4-carbon-high", "strongest", "antigravity"],
   ];
   for (const [value, tier, host] of expected) {
     assert.deepEqual(classifyModel(value), { tier, host }, value);
     assert.deepEqual(classifyModel(value, host), { tier, host }, `${value} on ${host}`);
   }
   assert.deepEqual(classifyModel("claude-sonnet-5-5-medium", "antigravity"), { tier: "balanced", host: "antigravity" });
+  assert.deepEqual(classifyModel("claude-sonnet-5-5-max", "antigravity"), { tier: "balanced", host: "antigravity" });
   assert.deepEqual(classifyModel("claude-opus-5-5-high", "antigravity"), { tier: "stronger", host: "antigravity" });
+  assert.deepEqual(classifyModel("claude-opus-5-5-max", "antigravity"), { tier: "stronger", host: "antigravity" });
   assert.deepEqual(classifyModel("claude-sonnet-5-5-medium"), { tier: "balanced", host: "claude-code" });
   assert.deepEqual(classifyModel("claude-opus-5-5-high"), { tier: "stronger", host: "claude-code" });
   for (const value of ["opus", "haiku", "fable", "claude-haiku-4-5", "claude-fable-5-2", "gemini-3-pro", "gpt-6-sol"]) {
@@ -434,6 +442,11 @@ test("Antigravity balanced main model triggers SessionStart notice, planning gat
       setTaskStatus({ root, taskId: "triage-plan", status: "completed", sessionId: "agy-1" }),
       /Planning task triage-plan was not dispatched at the stronger tier/,
     );
+    await assignTask({ root, taskId: "triage-plan", agentId: "planner", model: "gemini-4-hydrogen-high", modelHost: "antigravity" });
+    await assert.rejects(
+      setTaskStatus({ root, taskId: "triage-plan", status: "completed", sessionId: "agy-1" }),
+      /Planning task triage-plan was not dispatched at the stronger tier/,
+    );
     await assignTask({ root, taskId: "triage-plan", agentId: "planner", model: "gemini-4-neon-high", modelHost: "antigravity" });
     assert.equal(task(await setTaskStatus({ root, taskId: "triage-plan", status: "completed", sessionId: "agy-1" }), "triage-plan").status, "completed");
 
@@ -458,15 +471,20 @@ test("review dispatch tier is judged per host and unknown or non-host-option mod
     { model: "pro", modelHost: "antigravity" },
     { model: "pro" },
     { model: "gemini-4-neon-high", modelHost: "antigravity" },
+    { model: "gemini-pro-orchestrator-argon", modelHost: "antigravity" },
     { model: "gemini-4-argon-high", modelHost: "antigravity" },
+    { model: "gemini-4-carbon-high", modelHost: "antigravity" },
     { model: "claude-opus-5-5-high", modelHost: "antigravity" },
+    { model: "claude-opus-5-5-max", modelHost: "antigravity" },
   ];
   const refused = [
     { kind: "review", model: "sonnet", modelHost: "claude-code" },
     { kind: "review", model: "gpt-6.1-terra", modelHost: "codex" },
     { kind: "review", model: "flash", modelHost: "antigravity" },
     { kind: "review", model: "gemini-3.8-flash-medium", modelHost: "antigravity" },
+    { kind: "review", model: "gemini-4-hydrogen-high", modelHost: "antigravity" },
     { kind: "review", model: "claude-sonnet-5-5-medium", modelHost: "antigravity" },
+    { kind: "review", model: "claude-sonnet-5-5-max", modelHost: "antigravity" },
     { kind: "review", model: "opus", modelSource: "inherited", modelHost: "claude-code" },
     { kind: "review", model: "pro", modelHost: "claude-code" },
     { kind: "review", model: "opusplan" },
