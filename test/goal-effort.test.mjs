@@ -601,10 +601,18 @@ test("Antigravity real model IDs integrate with the design gate without affectin
   for (const [modelHost, model, ok] of [
     ["antigravity", "gemini-4-argon-high", true],
     [null, "gemini-4-argon-high", true],
+    ["antigravity", "gemini-4-carbon-high", true],
+    ["antigravity", "gemini-4-carbon-medium", true],
+    ["antigravity", "gemini-4-carbon-low", true],
+    [null, "gemini-4-carbon-high", true],
     ["antigravity", "gemini-4-neon-high", false],
+    ["antigravity", "gemini-4-hydrogen-high", false],
+    ["antigravity", "gemini-pro-orchestrator-argon", false],
     ["antigravity", "claude-opus-5-5-high", false],
     ["claude-code", "gemini-4-argon-high", false],
     ["codex", "gemini-4-argon-high", false],
+    ["claude-code", "gemini-4-carbon-high", false],
+    ["codex", "gemini-4-carbon-high", false],
   ]) {
     await withTempRoot(async (root) => {
       await startDesignGoal(root);

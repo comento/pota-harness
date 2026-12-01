@@ -12,7 +12,7 @@ export const MAX_TRANSCRIPT_BYTES = 4 * 1024 * 1024;
 export const MAX_CACHE_ENTRIES = 64;
 
 const AGENT_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const MODEL_EFFORT_PATTERN = /-(low|medium|high|xhigh)$/i;
+const MODEL_EFFORT_PATTERN = /-(low|medium|high|xhigh|max)$/i;
 const READ_OPEN_FLAGS = typeof constants.O_NOFOLLOW === "number"
   ? constants.O_RDONLY | constants.O_NOFOLLOW
   : "r";
@@ -144,7 +144,7 @@ export function isValidAgentUuid(agentId) {
 }
 
 /**
- * 모델 식별자 접미사(`-low`, `-medium`, `-high`, `-xhigh`)에서 소문자 effort를 추출한다.
+ * 모델 식별자 접미사(`-low`, `-medium`, `-high`, `-xhigh`, `-max`)에서 소문자 effort를 추출한다.
  * @param {unknown} model
  * @returns {string | null}
  */
