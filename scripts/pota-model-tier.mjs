@@ -41,9 +41,10 @@ const antigravityPatterns = [
   ["fast", /^gemini-[\d.]+-flash-lite(?:-[a-z0-9-]+)?$/],
   ["balanced", /^gemini-[\d.]+-flash(?:-(?:low|medium|high|xhigh))?$/],
   ["balanced", /^gpt-oss-\d+b(?:-(?:low|medium|high|xhigh))?$/],
-  ["stronger", /^gemini-4-(?:hydrogen|neon)(?:-(?:tiered-)?(?:low|medium|high|xhigh))?$/],
+  ["balanced", /^gemini-4-hydrogen(?:-(?:tiered-)?(?:low|medium|high|xhigh))?$/],
+  ["stronger", /^gemini-4-neon(?:-(?:tiered-)?(?:low|medium|high|xhigh))?$/],
   ["stronger", /^gemini-pro-orchestrator(?:-[a-z0-9-]+)?$/],
-  ["strongest", /^gemini-4-argon(?:-(?:tiered-)?(?:low|medium|high|xhigh))?$/],
+  ["strongest", /^gemini-4-(?:argon|carbon)(?:-(?:tiered-)?(?:low|medium|high|xhigh))?$/],
 ];
 
 function matchAntigravity(text) {

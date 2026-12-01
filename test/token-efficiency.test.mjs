@@ -604,6 +604,18 @@ test("Antigravity routing surfaces document default invoke_subagent and optional
     assert.match(content, /swarm\(action: "add", model: "<model>"\)/, `${path} swarm add model`);
     assert.match(content, /goal assign --model <value> --model-source host-option --host antigravity/, `${path} goal assign antigravity`);
   }
+  for (const path of [
+    "skills/pota-plan/delegation.md",
+    "skills/pota-work/delegation.md",
+  ]) {
+    const content = await readFile(path, "utf8");
+    assert.match(content, /Heavy design on `gemini-4-carbon-\*` or `gemini-4-argon-\*`/, `${path} Heavy design example`);
+    assert.match(
+      content,
+      /`fast`: `gemini-\*-flash-lite`; `balanced`: `gemini-4-hydrogen\*`, `gemini-\*-flash`, `gpt-oss-\*`, `claude-sonnet-\*`; `stronger`: `gemini-4-neon\*`, `gemini-pro-orchestrator\*`, `claude-opus-\*`; `strongest`: `gemini-4-carbon\*`, `gemini-4-argon\*`/,
+      `${path} Antigravity 4-tier model classification`,
+    );
+  }
 });
 
 test("Antigravity and Codex/ChatGPT Desktop DAG auto-open rule is documented across plan, work, rules, and common guidance while skipping Claude Code", async () => {
