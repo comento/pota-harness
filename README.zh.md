@@ -69,10 +69,10 @@ agy plugin install https://github.com/comento/pota-harness
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 同样 5 个(在 `/hooks` 中批准后) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop；没有 SubagentStop |
-| Agents `explorer`, `worker` | 有(plugin agents `pota:explorer`, `pota:worker`) | role files(`skills/pota-work/roles/`)，由 orchestrator 放在 dispatch prompt 开头(Codex plugin 无法注册 agents) | 有(plugin 中的 `agents/`) |
+| Agents `explorer`, `ui-designer`, `worker` | 有(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)，由 orchestrator 放在 dispatch prompt 开头(Codex plugin 无法注册 agents) | 有(plugin 中的 `agents/`) |
 | DAG 面板 | mod pane，用 mod 命令 `/dag` 打开 | MCP App(`pota-dag` server)，用 `$dag` 打开 | MCP App(`pota-dag` server)，用 `/dag` 打开 |
 
-Antigravity `invoke_subagent` 中的 agent 名称和 Codex 的 role file 方式尚未在真实 session 中运行；仅确认了 `agy plugin validate` 能处理这 2 个 agents。
+Antigravity `invoke_subagent` 中的 agent 名称和 Codex 的 role file 方式尚未在真实 session 中运行；仅确认了 `agy plugin validate` 能处理这 3 个 agents。
 
 ### Coming from the npm install (1.x)
 
@@ -281,6 +281,7 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
 ## Delegation
 
 - `explorer`: 可用时处理 read-only codebase discovery、impact analysis、pattern search 和 read-only verification。
+- `ui-designer`: 在不更改业务逻辑或 API/状态契约的前提下，处理前端 UI 草稿、布局、标记、CSS/样式、设计 token 和简单展示组件（在 Antigravity 上原生运行 Gemini；在 Claude Code/Codex 上先执行 `agy` CLI preflight，不可用时自动 fallback 到当前 host 模型）。
 - `worker`: 处理具有明确 file ownership 的 bounded implementation 或 verification task。
 - Main session: 当下一步立即依赖结果时，本地处理 urgent blocking work。
 
