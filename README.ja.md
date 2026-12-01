@@ -69,10 +69,10 @@ agy plugin install https://github.com/comento/pota-harness
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 同じ 5 つ(`/hooks` で承認した後) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop。SubagentStop なし |
-| Agents `explorer`, `worker` | あり(plugin agents `pota:explorer`, `pota:worker`) | role files(`skills/pota-work/roles/`)を orchestrator が dispatch prompt の先頭に入れる(Codex plugin は agent を登録できないため) | あり(plugin の `agents/`) |
+| Agents `explorer`, `ui-designer`, `worker` | あり(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)を orchestrator が dispatch prompt の先頭に入れる(Codex plugin は agent を登録できないため) | あり(plugin の `agents/`) |
 | DAG パネル | mod pane。mod コマンド `/dag` で開く | MCP App(`pota-dag` server)。`$dag` で開く | MCP App(`pota-dag` server)。`/dag` で開く |
 
-Antigravity の `invoke_subagent` での agent 名と Codex の role file 方式は、まだ実際の session で実行していません。確認したのは `agy plugin validate` が agent 2 つを処理することだけです。
+Antigravity の `invoke_subagent` での agent 名と Codex の role file 方式は、まだ実際の session で実行していません。確認したのは `agy plugin validate` が agent 3 つを処理することだけです。
 
 ### Coming from the npm install (1.x)
 
@@ -281,6 +281,7 @@ Pota の reusable instructions は global use のため英語で書かれてい�
 ## Delegation
 
 - `explorer`: 利用可能な場合、read-only codebase discovery、impact analysis、pattern search、read-only verification を処理します。
+- `ui-designer`: ビジネスロジックや API/state 契約を変えずに、frontend UI のドラフト、レイアウト、マークアップ、CSS/スタイル、デザイントークン、シンプルなプレゼンテーションコンポーネントを処理します(Antigravity では Gemini でネイティブ実行し、Claude Code/Codex では `agy` CLI の preflight 後に利用不可なら現在の host model へ自動 fallback します)。
 - `worker`: 明確な file ownership を持つ bounded implementation または verification task を処理します。
 - Main session: 次の step が結果に即座に依存する urgent blocking work を local で処理します。
 

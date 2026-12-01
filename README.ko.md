@@ -69,10 +69,10 @@ agy plugin install https://github.com/comento/pota-harness
 | --- | --- | --- | --- |
 | Skill | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
 | Hook | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 같은 5개(`/hooks`에서 승인한 뒤) | SessionStart, PreInvocation(프롬프트 컨텍스트), PostToolUse, Stop. SubagentStop 없음 |
-| Agent `explorer`, `worker` | 있음(플러그인 agent `pota:explorer`, `pota:worker`) | 역할 파일(`skills/pota-work/roles/`)을 orchestrator가 dispatch 프롬프트 맨 앞에 넣음(Codex 플러그인은 agent를 등록할 수 없음) | 있음(플러그인의 `agents/`) |
+| Agent `explorer`, `ui-designer`, `worker` | 있음(플러그인 agent `pota:explorer`, `pota:ui-designer`, `pota:worker`) | 역할 파일(`skills/pota-work/roles/`)을 orchestrator가 dispatch 프롬프트 맨 앞에 넣음(Codex 플러그인은 agent를 등록할 수 없음) | 있음(플러그인의 `agents/`) |
 | DAG 패널 | mod pane, mod 명령 `/dag`로 엶 | MCP App(`pota-dag` 서버), `$dag`로 엶 | MCP App(`pota-dag` 서버), `/dag`로 엶 |
 
-Antigravity `invoke_subagent`의 agent 이름과 Codex 역할 파일 방식은 아직 실제 세션에서 실행해 보지 않았으며, `agy plugin validate`가 agent 2개를 처리하는 것까지만 확인했습니다.
+Antigravity `invoke_subagent`의 agent 이름과 Codex 역할 파일 방식은 아직 실제 세션에서 실행해 보지 않았으며, `agy plugin validate`가 agent 3개를 처리하는 것까지만 확인했습니다.
 
 ### Coming from the npm install (1.x)
 
@@ -295,6 +295,7 @@ Pota의 재사용 지침은 전역 사용을 위해 영어로 작성됩니다. �
 ## Delegation
 
 - `explorer`: 가능한 경우 read-only codebase discovery, impact analysis, pattern search, read-only verification을 처리합니다.
+- `ui-designer`: 비즈니스 로직이나 API/상태 계약을 바꾸지 않는 범위에서 프론트엔드 UI 초안, 레이아웃, 마크업, CSS/스타일링, 디자인 토큰, 단순 프레젠테이션 컴포넌트를 처리합니다(Antigravity에서는 Gemini로 네이티브 실행, Claude Code/Codex에서는 `agy` CLI preflight 후 미가용 시 현재 호스트 모델로 자동 fallback).
 - `worker`: 명확한 file ownership이 있는 실제 implementation edit 또는 verification task를 처리합니다.
 - Main session: orchestrate, verify, evidence 기록을 맡으며, 다음 단계가 즉시 결과에 의존하는 urgent non-implementation blocking work만 로컬에서 처리합니다. 다만 subagent 도구가 없으면 main agent가 implementation을 직접 인계합니다.
 

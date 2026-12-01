@@ -77,10 +77,10 @@ Run the same command again to update by hand (Pota's `SessionStart` auto-update 
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | the same five, after approval in `/hooks` | SessionStart, PreInvocation (prompt context), PostToolUse, Stop; no SubagentStop |
-| Agents `explorer`, `worker` | yes (plugin agents `pota:explorer`, `pota:worker`) | role files (`skills/pota-work/roles/`) that the orchestrator puts at the top of the dispatch prompt, since a Codex plugin cannot register agents | yes (`agents/` in the plugin) |
+| Agents `explorer`, `ui-designer`, `worker` | yes (plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files (`skills/pota-work/roles/`) that the orchestrator puts at the top of the dispatch prompt, since a Codex plugin cannot register agents | yes (`agents/` in the plugin) |
 | DAG panel | mod pane, opened with the mod command `/dag` | MCP App (`pota-dag` server), opened with `$dag` | MCP App (`pota-dag` server), opened with `/dag` |
 
-The Antigravity `invoke_subagent` agent names and the Codex role-file approach have not yet been run in a real session; only `agy plugin validate` processing the two agents was checked.
+The Antigravity `invoke_subagent` agent names and the Codex role-file approach have not yet been run in a real session; only `agy plugin validate` processing the three agents was checked.
 
 ### Coming from the npm install (1.x)
 
@@ -302,6 +302,7 @@ Pota's reusable instructions are written in English for global use. User-visible
 ## Delegation
 
 - `explorer`: handles read-only codebase discovery, impact analysis, pattern searches, and read-only verification when available.
+- `ui-designer`: handles scoped frontend UI drafts, layouts, markup, CSS/styling, design tokens, and simple presentation components without changing business logic or API/state contracts (runs natively on Gemini in Antigravity; on Claude Code/Codex runs `agy` CLI preflight and falls back to the current host model when unavailable).
 - `worker`: handles actual implementation edits or verification tasks with clear file ownership.
 - Main session: orchestrates, verifies, and records evidence; it keeps only urgent non-implementation blocking work local when the next step depends immediately on the result, except that unavailable subagent tools make the main agent take over implementation directly.
 

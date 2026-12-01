@@ -6,14 +6,14 @@ import { resolve } from "node:path";
 const root = resolve(".");
 const read = (path) => readFile(resolve(root, path), "utf8");
 
-const expectedAgentNames = ["explorer", "worker"];
+const expectedAgentNames = ["explorer", "ui-designer", "worker"];
 const expectedSkillNames = ["dag", "pota-consult", "pota-memory", "pota-plan", "pota-review", "pota-work"];
 
 test("the retired shell state runtime stays deleted", async () => {
   await assert.rejects(stat(resolve(root, "scripts/pota-state.sh")), { code: "ENOENT" });
 });
 
-test("plugin inventory covers two Claude agents, two Antigravity agents, and six skills and no command or workflow surfaces", async () => {
+test("plugin inventory covers three Claude agents, three Antigravity agents, and six skills and no command or workflow surfaces", async () => {
   const agents = (await readdir(resolve(root, "claude", "agents"))).filter((name) => name.endsWith(".md")).map((name) => name.slice(0, -3));
   assert.deepEqual(agents.sort(), expectedAgentNames);
   const skills = (await readdir(resolve(root, "skills"), { withFileTypes: true })).filter((entry) => entry.isDirectory()).map((entry) => entry.name);

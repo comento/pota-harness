@@ -72,7 +72,7 @@ test("the Claude manifest names the agents and the mod type contract, and hooks.
   const manifest = readJson(".claude-plugin/plugin.json");
   assert.equal(manifest.icon, "./assets/logo.svg");
   assert.ok(isTracked(manifest.icon), `${manifest.icon} is tracked`);
-  assert.deepEqual(manifest.agents, ["./claude/agents/explorer.md", "./claude/agents/worker.md"]);
+  assert.deepEqual(manifest.agents, ["./claude/agents/explorer.md", "./claude/agents/ui-designer.md", "./claude/agents/worker.md"]);
   for (const path of [...manifest.agents, manifest.types]) assert.ok(isTracked(path), `${path} is tracked`);
   const hooks = readJson("hooks/hooks.json");
   assert.deepEqual(Object.keys(hooks).sort(), ["hooks", "modules"]);
