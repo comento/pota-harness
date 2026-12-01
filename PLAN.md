@@ -12,6 +12,7 @@
 
 ## Completed Plans
 
+- [ui-designer-agent](docs/plan/ui-designer-agent.md): 프론트엔드 초안·UI 전담 `ui-designer` 에이전트 추가, 8개 README 갱신 및 `2.9.0` 릴리즈
 - [release-2.8.1](docs/plan/release-2.8.1.md): Antigravity 모델 리스트 매핑 갱신 2.8.1 버전 범프 및 dev→main 배포·태그 릴리스
 - [antigravity-model-list-update](docs/plan/antigravity-model-list-update.md): Antigravity 변경된 모델 리스트 매핑 확인 및 수정
 - [release-2.8.0](docs/plan/release-2.8.0.md): `pota-consult` 컨설팅 모드 2.8.0 버전 범프 및 dev→main 배포·태그 릴리스
@@ -35,4 +36,3 @@
 - [DAG 창에서 실행 중인 task 열기, Pota 2.1.0 릴리스](docs/plan/dag-open-running-task.md): Claude Code DAG 창의 실행 중 카드를 누르면 에이전트 대화가 열리며 `main` 병합과 태그 `v2.1.0`으로 릴리스했습니다.
 - [호스트 플러그인 설치 전환, Pota 2.0.0 릴리스](docs/plan/plugin-native-install.md): npm 설치 프로그램을 없애고 저장소 루트를 Claude Code·Codex·Antigravity CLI 플러그인으로 배포했으며 `main` 병합과 태그 `v2.0.0`으로 릴리스했습니다.
 - [Pota 1.5.0 안내 릴리스 인계](docs/plan/handoff-notice-1x.md): 플러그인 설치를 안내하는 마지막 npm 버전 1.5.0을 `release/1.x`에서 게시하고 패키지를 deprecate했습니다.
-- [요청 계약과 스티어링 기록, Pota 1.4.0 릴리스](docs/plan/request-brief-steering.md): 요청 계약 게이트·스티어링 기록·`pota plan steering`을 넣고 npm `latest` 1.4.0으로 게시했습니다.

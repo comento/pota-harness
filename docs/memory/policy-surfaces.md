@@ -15,9 +15,9 @@ Paths: skills, claude/agents, agents, templates, docs/model-guidance, README*.md
 | --- | --- | --- |
 | 스킬 본문 | `skills/pota-{consult,memory,plan,work,review}/SKILL.md` | 정본. 세 호스트가 같은 파일을 읽는다(Claude `/pota:pota-plan`, Codex `$pota-plan`, Antigravity `/pota-plan`) |
 | 스킬 참조 | `skills/pota-plan/{planning-rules,delegation,heavy-path,request-brief}.md`, `skills/pota-work/{delegation,heavy-path,recovery,verification}.md` | 긴 절차는 여기에 둔다 |
-| agent | `claude/agents/{explorer,worker}.md` | Claude Code만 읽는다(`.claude-plugin/plugin.json` `agents`) |
-| Antigravity agent | `agents/{explorer,worker}.md` | Antigravity만 읽는다. Claude Code는 manifest에 `agents`가 있으면 루트 `agents/`를 읽지 않는다(2.1.327에서 실측) |
-| 역할 파일 | `skills/pota-work/roles/{explorer,worker}.md` | Codex처럼 이름 있는 Pota agent가 없는 호스트에서 orchestrator가 dispatch 프롬프트 맨 앞에 넣는다 |
+| agent | `claude/agents/{explorer,ui-designer,worker}.md` | Claude Code만 읽는다(`.claude-plugin/plugin.json` `agents`) |
+| Antigravity agent | `agents/{explorer,ui-designer,worker}.md` | Antigravity만 읽는다. Claude Code는 manifest에 `agents`가 있으면 루트 `agents/`를 읽지 않는다(2.1.327에서 실측) |
+| 역할 파일 | `skills/pota-work/roles/{explorer,ui-designer,worker}.md` | Codex처럼 이름 있는 Pota agent가 없는 호스트에서 orchestrator가 dispatch 프롬프트 맨 앞에 넣는다 |
 | 템플릿 | `templates/{MEMORY,PLAN,domain-memory,work-plan}.md` | `MEMORY.md`·`PLAN.md`는 `INDEX_TEMPLATES`(en)와 바이트 동일 |
 | 모델 가이드 | `docs/model-guidance/{README,claude,codex}.md` | `pota://docs/model-guidance/…`로 참조 |
 | Codex 커널 | `.codex-plugin/plugin.json`의 `interface.defaultPrompt` | 매 대화 반복 주입 |
@@ -28,7 +28,7 @@ Paths: skills, claude/agents, agents, templates, docs/model-guidance, README*.md
 
 세 표면(`claude/agents/X.md`, `agents/X.md`, `skills/pota-work/roles/X.md`)의 본문(frontmatter 제외)은 바이트 동일해야 한다. 출처: `test/host-roles.test.mjs`.
 
-출처: `test/docs-package-hardening.test.mjs` "plugin inventory covers two Claude agents and five skills and no command or workflow surfaces", `test/contract-parity.test.mjs`, `test/plugin-manifests.test.mjs` "Claude and Codex hooks run pota-state.mjs with the event and host tokens, and Codex reads only its own file".
+출처: `test/docs-package-hardening.test.mjs` "plugin inventory covers three Claude agents, three Antigravity agents, and six skills and no command or workflow surfaces", `test/contract-parity.test.mjs`, `test/plugin-manifests.test.mjs` "Claude and Codex hooks run pota-state.mjs with the event and host tokens, and Codex reads only its own file".
 
 ### 예산(테스트가 강제)
 

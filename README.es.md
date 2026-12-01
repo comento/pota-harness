@@ -69,10 +69,10 @@ Para actualizar a mano, ejecuta de nuevo el mismo comando (cuando está instalad
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | los mismos cinco, tras aprobarlos en `/hooks` | SessionStart, PreInvocation (contexto del prompt), PostToolUse, Stop; sin SubagentStop |
-| Agents `explorer`, `worker` | sí (plugin agents `pota:explorer`, `pota:worker`) | archivos de rol (`skills/pota-work/roles/`) que el orchestrator pone al principio del prompt de dispatch, porque un plugin de Codex no puede registrar agents | sí (`agents/` en el plugin) |
+| Agents `explorer`, `ui-designer`, `worker` | sí (plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | archivos de rol (`skills/pota-work/roles/`) que el orchestrator pone al principio del prompt de dispatch, porque un plugin de Codex no puede registrar agents | sí (`agents/` en el plugin) |
 | Panel DAG | panel mod, se abre con el comando mod `/dag` | MCP App (servidor `pota-dag`), se abre con `$dag` | MCP App (servidor `pota-dag`), se abre con `/dag` |
 
-Los nombres de agent de `invoke_subagent` en Antigravity y el enfoque de archivos de rol de Codex aún no se han ejecutado en una sesión real; solo se comprobó que `agy plugin validate` procesa los dos agents.
+Los nombres de agent de `invoke_subagent` en Antigravity y el enfoque de archivos de rol de Codex aún no se han ejecutado en una sesión real; solo se comprobó que `agy plugin validate` procesa los tres agents.
 
 ### Coming from the npm install (1.x)
 
@@ -281,6 +281,7 @@ Las instrucciones reutilizables de Pota están escritas en inglés para uso glob
 ## Delegation
 
 - `explorer`: maneja read-only codebase discovery, impact analysis, pattern searches y read-only verification cuando está disponible.
+- `ui-designer`: maneja borradores de UI frontend, layouts, marcado, CSS/estilos, tokens de diseño y componentes de presentación simples sin cambiar la lógica de negocio ni los contratos de API/estado (en Antigravity se ejecuta nativamente en Gemini; en Claude Code/Codex ejecuta preflight de `agy` CLI y hace fallback automático al modelo actual del host si no está disponible).
 - `worker`: maneja bounded implementation o verification tasks con file ownership claro.
 - Main session: mantiene local el urgent blocking work cuando el siguiente paso depende inmediatamente del resultado.
 
