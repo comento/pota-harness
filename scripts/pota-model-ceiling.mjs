@@ -1,5 +1,6 @@
 import { join } from "node:path";
-import { parseModelCeiling } from "./pota-model-tier.mjs";
+import { readModelFallback } from "./pota-model-fallback.mjs";
+import { parseModelCeiling, tierRank } from "./pota-model-tier.mjs";
 import { potaHome } from "./pota-paths.mjs";
 import { readJsonFile } from "./pota-safe-fs.mjs";
 
@@ -9,12 +10,25 @@ const INVALID_VALUE_LENGTH = 40;
 const UNSAFE_TEXT = /[\u0000-\u001f\u007f-\u009f\u{2028}\u{2029}]/gu;
 // JSON.stringify writes an unpaired surrogate as a six-character escape, which would break the notice budgets.
 const LONE_SURROGATE = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
-const SOURCE_NAMES = { env: "POTA_MODEL_CEILING", config: "config.json \"modelCeiling\"" };
+const SOURCE_NAMES = { env: "POTA_MODEL_CEILING", config: "config.json \"modelCeiling\"", fallback: "model-fallback.json" };
 
 // POTA_MODEL_CEILING decides when it is set (an invalid value never falls back to config.json); otherwise
 // "modelCeiling" in <POTA_HOME>/config.json, the one file every hook and CLI call reads. The home comes from
 // process.env, not the injected env, so a test that injects env: {} never reads the real ~/.pota. Never throws or writes.
-export function resolveModelCeiling({ env = process.env, home } = {}) {
+// A recorded fallback (pota-model-fallback.mjs) applies when it is lower than the user's setting or none is set;
+// purpose "dispatch" counts it until it expires, "gate" for a week after it was recorded.
+export function resolveModelCeiling({ env = process.env, home, now = new Date(), purpose = "dispatch" } = {}) {
+  const user = resolveUserCeiling({ env, home });
+  const fallback = readModelFallback({ home: home ?? safeHome(), now, purpose });
+  if (!fallback || (user.ceiling && tierRank(user.ceiling) <= tierRank(fallback.ceiling))) return user;
+  return { ceiling: fallback.ceiling, source: "fallback", invalid: user.invalid, fallback };
+}
+
+function safeHome() {
+  try { return potaHome(); } catch { return undefined; }
+}
+
+function resolveUserCeiling({ env, home }) {
   try {
     const directory = home ?? potaHome();
     const fromEnv = parseModelCeiling(env?.POTA_MODEL_CEILING);

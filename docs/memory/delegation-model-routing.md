@@ -47,6 +47,15 @@ Paths: scripts/pota-model-tier.mjs, scripts/pota-model-ceiling.mjs, skills/pota-
 - Heavy `planReview`(2.4.0): `heavy-design` task는 `designRecord`와 함께 `planReview` 증거가 필요하다. stronger tier의 별도 읽기 전용 리뷰어가 기본적으로 승인하고 저장소 근거로 확인한 blocker만 반려하며 재검토는 한 번이다. 출처: `skills/pota-plan/heavy-path.md`, `test/policy-additions.test.mjs`.
 - `goal replan`은 바뀐 task의 effort·model 기록을 초기화한다. `goal stats`는 route·effort를 보이고, model 필드는 설정됐을 때만 보인다. 출처: `test/goal-effort.test.mjs` 203·359·367·538행.
 
+### 자동 하향(2.12.1)
+
+- 위임한 모델이 사용 한도나 접근 권한 문제로 거부되면 `<POTA_HOME>/model-fallback.json`에 `{ ceiling, unavailableModel, reason, recordedAt, until }`을 기록한다. strongest 모델은 stronger로, stronger 모델은 balanced로 낮추고, balanced·fast 모델은 기록하지 않는다(상한으로 fast를 받지 않는 기존 규칙). 이미 더 낮은 기록이 유효하면 그대로 둔다. 출처: `scripts/pota-model-fallback.mjs`, `test/model-fallback.test.mjs`.
+- 오류 판정은 `isModelUnavailableError`(usage·rate·weekly·account limit, quota, billing, not available, does not have access, 한국어 "사용 한도" 등)다. 과부하(`529`, `overloaded`)와 timeout은 하향하지 않는다. 실제 모델별 한도 오류 문구는 확인하지 못해(Claude Code 2.1.327 바이너리에서 찾지 못함) 넓게 잡았다.
+- `resolveModelCeiling({ purpose })`이 사용자 설정과 기록 중 낮은 쪽을 고른다(`source: "fallback"`, `fallback` 필드). `purpose: "dispatch"`(hook의 SessionStart 줄)는 `until`(기본 5시간, `--hours` 최대 168)까지, `"gate"`(goal CLI의 설계·main 모델 게이트)는 `recordedAt` 뒤 7일까지 센다. 위임 중 기록이 만료돼 이미 받아들인 낮은 모델이 게이트에서 거부되는 일을 막기 위해서다. 사용자 설정 파일은 건드리지 않는다.
+- 기록 경로: Claude Code는 `hooks/hooks.json`의 `PostToolUseFailure`(matcher `^(Agent|Task)$`) → `pota-state.mjs post-tool-use-failure claude`가 `tool_input.model`과 `error`를 보고 기록한 뒤 `hookSpecificOutput.additionalContext`로 다시 위임할 모델을 알린다. `hooks/codex.json`에는 넣지 않았다(Codex hook 승인이 선언에 묶여 재승인이 필요하고, Codex에 같은 이벤트가 있는지 확인하지 않았다). Codex·Antigravity와 수동 기록은 `pota model unavailable <model> [--hours n] [--host h] [--reason text]`, 확인·해제는 `pota model status|clear`.
+- 표시: SessionStart 상한 줄 끝에 임시 상한과 만료 시각(UTC)을 붙이고(이 경우 380자 예산을 넘어 최대 약 520자), `pota doctor`가 `model-fallback:` 줄을 `plugin-auto-update:` 앞에 보인다.
+- 실제 한도 거부로 hook이 발동하는 것은 확인하지 못했다(이 컴퓨터의 Fable 한도가 100%가 아니었다). hook 진입점은 payload를 stdin으로 넣어 실행해 확인했다.
+
 ### main 모델 게이트
 
 - 적용 범위(2.6.0): goal에 `route: "heavy"` task가 하나도 없으면 G-plan·G-review 모두 통과한다. Quick·Light Path는 main 모델로 진행한다. 이유: balanced·fast main이 한 줄 수정에도 stronger 위임을 강제받아 시간과 비용만 늘었다(`docs/plan/defect-triage-exits.md`). 캡슐 줄과 알림도 "Heavy Path에서만"이라고 말한다. 출처: `pota-goal-operations.mjs` `ensureMainModelPlanning`·`ensureMainModelReview`.

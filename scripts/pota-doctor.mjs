@@ -4,6 +4,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectLegacyManifest, legacyDirectories, readMigrationReports } from "./pota-legacy-migration.mjs";
 import { findCommentCheckHook } from "./pota-comment-hook-detect.mjs";
+import { readModelFallback } from "./pota-model-fallback.mjs";
 import { potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 
 // Read-only diagnostics of this plugin copy and the shared POTA_HOME. Versions of other hosts' copies are never
@@ -88,6 +89,7 @@ export async function runDoctor({ env = process.env, pluginRoot = resolvePluginR
     migration: reports,
     pluginAutoUpdate: pluginAutoUpdateStatus(env, home),
     commentChecker: commentCheckerStatus(env, home, cwd),
+    modelFallback: modelFallbackStatus(home),
   };
 }
 
@@ -103,6 +105,7 @@ export function formatDoctor(result) {
       for (const command of Array.isArray(report.manual) ? report.manual : []) lines.push(`    manual: ${command}`);
     }
   }
+  lines.push(`model-fallback: ${result.modelFallback}`);
   lines.push(`plugin-auto-update: ${result.pluginAutoUpdate}`);
   lines.push(`comment-checker: ${result.commentChecker}`);
   return lines;
@@ -125,6 +128,12 @@ function versionSurfaces(pluginRoot) {
   if (absent.length > 0) parts.push(`absent: ${absent.join(", ")}`);
   if (invalid.length > 0) parts.push(`invalid: ${invalid.join(", ")}`);
   return { label: "version surfaces", ok, value: ok ? `${versions[0]} (${parts.join("; ")})` : parts.join("; ") };
+}
+
+// A ceiling Pota set after a rejected dispatch (pota-model-fallback.mjs); "none" when nothing is recorded or it expired.
+function modelFallbackStatus(home) {
+  const record = readModelFallback({ home });
+  return record ? `ceiling ${record.ceiling} until ${record.until} (${record.unavailableModel ?? "unknown"} unavailable; pota model clear lifts it)` : "none";
 }
 
 // pota-plugin-auto-update.mjs를 import하지 않고 동일한 설정·파일 레이아웃을 읽기 전용으로 요약한다.

@@ -203,14 +203,25 @@ function strongerModel(host, threshold = "stronger") {
 
 // A conditional SessionStart line (380 characters) while a model ceiling is set. The hook does not know the host, so
 // the line names all three hosts' values; the prefix stays English in both locales.
-export function modelCeilingLine({ ko, ceiling }) {
+export function modelCeilingLine({ ko, ceiling, fallback = null }) {
   if (!Object.hasOwn(MODEL_CEILING_WORK, ceiling ?? "")) return null;
   const [cc, cx, ag] = ["claude-code", "codex", "antigravity"].map((host) => MODEL_TIER_BY_HOST[host][ceiling]);
   const head = `Pota model ceiling: ${ceiling} (Claude Code ${cc}, Codex ${cx}, Antigravity ${ag}).`;
   const work = MODEL_CEILING_WORK[ceiling][ko ? "ko" : "en"];
+  const temporary = fallbackSuffix({ ko, fallback });
   return ko
-    ? `${head} 이보다 높은 모델로 dispatch하지 마세요. ${work}도 이 모델로 실행하고, 넘긴 값을 goal assign --model로 기록하면 게이트를 통과합니다. skill 문구의 tier 값보다 이 줄이 우선합니다. 상세: delegation.md "Model Ceiling".`
-    : `${head} Never dispatch above it: ${work} runs on that model; pass and record that value (goal assign --model) and the gates accept it. This overrides tier values in skill text. See delegation.md "Model Ceiling".`;
+    ? `${head}${temporary} 이보다 높은 모델로 dispatch하지 마세요. ${work}도 이 모델로 실행하고, 넘긴 값을 goal assign --model로 기록하면 게이트를 통과합니다. skill 문구의 tier 값보다 이 줄이 우선합니다. 상세: delegation.md "Model Ceiling".`
+    : `${head}${temporary} Never dispatch above it: ${work} runs on that model; pass and record that value (goal assign --model) and the gates accept it. This overrides tier values in skill text. See delegation.md "Model Ceiling".`;
+}
+
+// Set by Pota after a rejected dispatch, not by the user: name the model and when the ceiling lifts by itself.
+function fallbackSuffix({ ko, fallback }) {
+  if (!fallback?.until) return "";
+  const model = JSON.stringify(clipText(plainText(fallback.unavailableModel ?? "?"), 24));
+  const until = fallback.until.slice(0, 16).replace("T", " ");
+  return ko
+    ? ` 임시 상한: ${model} 위임이 한도·접근 문제로 거부되어 Pota가 ${until} UTC까지 낮췄습니다.`
+    : ` Temporary: a ${model} dispatch was rejected (usage limit or access), so Pota lowered it until ${until} UTC.`;
 }
 
 const MODEL_CEILING_WORK = {

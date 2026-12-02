@@ -14,7 +14,8 @@ import {
   mainModelGateEnabled, readHookGuard, readStopGuard, syncMainModelRecord, writeHookGuard, writeStopGuard,
 } from "./pota-goal-state.mjs";
 import { NO_MODEL_CEILING, resolveModelCeiling } from "./pota-model-ceiling.mjs";
-import { classifyModel, effectiveTier, isBelowTier } from "./pota-model-tier.mjs";
+import { classifyModel, effectiveTier, isBelowTier, MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
+import { isModelUnavailableError, recordModelFallback } from "./pota-model-fallback.mjs";
 import { hookIndexSnapshot, notesForPath } from "./pota-index.mjs";
 import { discoverRepositoryRoot, goalStateDirectory, potaHome, resolvePluginRoot, resolveRepoRoot } from "./pota-paths.mjs";
 import { safeMkdir } from "./pota-safe-fs.mjs";
@@ -115,6 +116,8 @@ export async function runStateResult(event = "manual", {
     const withNotice = withMigrationNotice(result, ko, { ...migration, host });
     return withPluginAutoUpdateNotice(withNotice, ko, pluginAutoUpdateOptions(migration, autoUpdate, host));
   }
+
+  if (event === "post-tool-use-failure") return modelFallbackResult({ ko, payload, host, now: mainModel.now, env: mainModel.env });
 
   if (event === "post-tool-use") {
     const comments = await checkPostToolUse(payload, commentCheckerOptions(migration, commentChecker)).catch(() => null);
@@ -413,7 +416,7 @@ function withPluginAutoUpdateNotice(result, ko, { enabled = false, host = "unkno
 // either the result is returned unchanged; errors are swallowed.
 function withModelCeiling(result, { ko, setting }) {
   try {
-    const line = setting?.ceiling ? modelCeilingLine({ ko, ceiling: setting.ceiling }) : null;
+    const line = setting?.ceiling ? modelCeilingLine({ ko, ceiling: setting.ceiling, fallback: setting.fallback }) : null;
     const notice = setting?.invalid ? modelCeilingInvalidNotice({ ko, ...setting.invalid }) : null;
     return line || notice ? appendNotice(result, line, notice) : result;
   } catch {
@@ -482,8 +485,32 @@ async function readHookInput() {
   }
 }
 
+// PostToolUseFailure of a subagent dispatch: a model the host rejected for a usage limit or access lowers the delegation
+// ceiling for a while (pota-model-fallback.mjs) and tells the agent which model to dispatch now. Anything else, and every
+// error here, leaves the result empty.
+function modelFallbackResult({ ko, payload, host, now = new Date(), env = process.env }) {
+  const empty = { status: 0, message: "", hookOutput: {} };
+  try {
+    const model = payload?.tool_input?.model;
+    if (typeof model !== "string" || payload?.is_interrupt === true) return empty;
+    const error = typeof payload?.error === "string" ? payload.error : JSON.stringify(payload?.error ?? "");
+    if (!isModelUnavailableError(error)) return empty;
+    const hostKey = host === "codex" ? "codex" : "claude-code";
+    const outcome = recordModelFallback({ model, host: hostKey, reason: error, now, env });
+    if (outcome.status === "unsupported") return empty;
+    const next = MODEL_TIER_BY_HOST[hostKey][outcome.ceiling];
+    const until = outcome.until.slice(0, 16).replace("T", " ");
+    const message = ko
+      ? `Pota: ${JSON.stringify(model.slice(0, 40))} 위임이 사용 한도나 접근 문제로 거부됐습니다. Pota가 ${until} UTC까지 위임 상한을 ${outcome.ceiling}(${next})로 낮췄습니다. 같은 모델로 재시도하지 말고 이 작업을 model "${next}"로 새로 dispatch한 뒤 goal assign --model ${next}로 기록하세요. 설계·main 모델 게이트는 waiver 없이 이 값을 받아들입니다. 사용자에게 한 번 알리세요.`
+      : `Pota: the ${JSON.stringify(model.slice(0, 40))} dispatch was rejected for a usage limit or access. Pota lowered the delegation ceiling to ${outcome.ceiling} (${next}) until ${until} UTC. Do not retry that model: dispatch this work again as a new dispatch with model "${next}" and record it with goal assign --model ${next}; the design and main-model gates accept it without a waiver. Tell the user once.`;
+    return { status: 0, message, hookOutput: { hookSpecificOutput: { hookEventName: "PostToolUseFailure", additionalContext: message } } };
+  } catch {
+    return empty;
+  }
+}
+
 function isHookEvent(event) {
-  return ["session-start", "user-prompt-submit", "post-tool-use", "stop", "subagent-stop"].includes(event);
+  return ["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop", "subagent-stop"].includes(event);
 }
 
 function localeValue() {

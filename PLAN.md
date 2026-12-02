@@ -4,6 +4,7 @@
 
 ## Active Plans
 
+- [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
 
 
 

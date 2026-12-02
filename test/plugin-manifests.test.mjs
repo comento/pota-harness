@@ -33,6 +33,7 @@ const stateEvents = {
   SessionStart: "session-start",
   UserPromptSubmit: "user-prompt-submit",
   PostToolUse: "post-tool-use",
+  PostToolUseFailure: "post-tool-use-failure",
   Stop: "stop",
   SubagentStop: "subagent-stop",
 };
@@ -100,9 +101,13 @@ test("Claude and Codex hooks run pota-state.mjs with the event and host tokens, 
     }
   }
 
-  // hooks/codex.json is hooks/hooks.json without modules, with the Codex root variable and host token.
+  // hooks/codex.json is hooks/hooks.json without modules and without PostToolUseFailure (Claude Code only: Codex approves
+  // hooks by their declaration, and the model fallback is recorded there with `pota model unavailable`), with the Codex
+  // root variable and host token.
+  const { PostToolUseFailure: failure, ...codexEvents } = claude.hooks;
+  assert.equal(failure[0].matcher, "^(Agent|Task)$");
   const derived = JSON.parse(
-    JSON.stringify({ hooks: claude.hooks })
+    JSON.stringify({ hooks: codexEvents })
       .replaceAll("${CLAUDE_PLUGIN_ROOT}", "${PLUGIN_ROOT}")
       .replace(/(pota-state\.mjs\\" [a-z-]+) claude"/g, '$1 codex"'),
   );
@@ -197,7 +202,7 @@ test("Codex .codex-plugin/mcp.json registers pota-dag in isolation while keeping
   // Codex hook 재승인을 피하기 위해 hooks/codex.json 선언 계약이 유지되는지 검증한다.
   const codexHooks = readJson("hooks/codex.json");
   assert.deepEqual(Object.keys(codexHooks), ["hooks"]);
-  assert.deepEqual(Object.keys(codexHooks.hooks), Object.keys(stateEvents));
+  assert.deepEqual(Object.keys(codexHooks.hooks), Object.keys(stateEvents).filter((event) => event !== "PostToolUseFailure"));
   assert.equal(
     codexHooks.hooks.PostToolUse[0].matcher,
     "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit)$",
