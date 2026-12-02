@@ -9,7 +9,7 @@ import { runLegacyRemoval } from "../scripts/pota-legacy-migration.mjs";
 import { isolatedEnv, withLegacyInstall } from "./support/legacy-install.mjs";
 
 // The doctor and the modules it loads, copied into each fixture plugin root so the CLI resolves that root.
-const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-comment-hook-detect.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs"];
+const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-comment-hook-detect.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs", "pota-model-fallback.mjs", "pota-model-tier.mjs"];
 
 // A plugin copy in the final 2.0.0 layout, built from the doctor's own data so it does not depend on this checkout.
 async function createPluginRoot(temp, version = "2.0.0") {
@@ -62,6 +62,7 @@ test("a healthy plugin copy passes with English labels and exit 0, as text and a
     assert.equal(line(lines, "OK required files"), "OK required files: present");
     assert.equal(line(lines, "OK legacy install"), "OK legacy install: none");
     assert.equal(line(lines, "OK legacy migration"), "OK legacy migration: none");
+    assert.equal(lines.at(-3), "model-fallback: none");
     assert.equal(lines.at(-2), "plugin-auto-update: enabled (no checks recorded yet)");
     assert.equal(lines.at(-1), "comment-checker: disabled");
 
