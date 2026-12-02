@@ -8,7 +8,7 @@ import { hostname, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { startGoal } from "../scripts/pota-goal.mjs";
 import {
-  checkPostToolUse, commentCheckerPaths, commentCheckerStatusLine, extractCheckRequests, fetchCommentChecker,
+  checkPostToolUse, commentCheckerPaths, commentCheckerStatusLine, extractCheckRequests, fetchCommentChecker, findCommentCheckHook, isConfigFile,
   parseApplyPatch, startFetchWhenNeeded,
 } from "../scripts/pota-comment-checker.mjs";
 import { runStateResult } from "../scripts/pota-state.mjs";
@@ -101,6 +101,98 @@ test("post-tool-use blocks with the checker's findings and stays silent for clea
   });
 });
 
+test("configuration files are not checked; code files still are", { skip: !posix }, async () => {
+  await withHome(async ({ env, project }) => {
+    await fakeChecker(env, { exit: 2, message: "COMMENT DETECTED" });
+    const write = (name) => ({
+      session_id: sessionId, cwd: project, hook_event_name: "PostToolUse", tool_name: "Write",
+      tool_input: { file_path: join(project, name), content: "# note\nkey: 1\n" }, tool_response: { success: true },
+    });
+    for (const name of ["ci.yaml", "ci.yml", "app.toml", "setup.cfg", "php.ini", "nginx.conf", "app.properties", ".env", ".env.local", "deploy/.env.production"]) {
+      assert.equal(isConfigFile(join(project, name)), true, name);
+      assert.equal(await checkPostToolUse(write(name), { env }), null, name);
+    }
+    for (const name of ["a.js", "run.sh", "query.sql", "env.py", "config.ts"]) {
+      assert.equal(isConfigFile(join(project, name)), false, name);
+      assert.match((await checkPostToolUse(write(name), { env })).reason, /COMMENT DETECTED/, name);
+    }
+  });
+});
+
+test("another comment check hook in the Claude Code settings wins over the check and the download", { skip: !posix }, async () => {
+  await withHome(async ({ env, project, home }) => {
+    await fakeChecker(env, { exit: 2, message: "COMMENT DETECTED" });
+    const payload = editPayload(project);
+    const hooks = (command) => JSON.stringify({ hooks: { PostToolUse: [{ matcher: "Edit|Write", hooks: [{ type: "command", command }] }] } });
+    const userSettings = join(home, ".claude", "settings.json");
+    await mkdir(join(home, ".claude"), { recursive: true });
+
+    await writeFile(userSettings, hooks("~/.claude/hooks/php-lint.sh"));
+    assert.equal(findCommentCheckHook({ env, cwd: project }), null);
+    assert.match((await checkPostToolUse(payload, { env })).reason, /COMMENT DETECTED/);
+
+    await writeFile(userSettings, hooks("~/.claude/hooks/comment-checker.sh"));
+    assert.equal(findCommentCheckHook({ env, cwd: project }), userSettings);
+    assert.equal(await checkPostToolUse(payload, { env }), null);
+    assert.equal(commentCheckerStatusLine(env, process.platform, process.arch, project), `comment-checker: deferred (another comment check hook in ${userSettings})`);
+    assert.match((await checkPostToolUse(payload, { env: { ...env, POTA_COMMENT_CHECKER: "always" } })).reason, /COMMENT DETECTED/);
+    await writeFile(join(env.POTA_HOME, "config.json"), JSON.stringify({ commentChecker: "always" }));
+    assert.match((await checkPostToolUse(payload, { env })).reason, /COMMENT DETECTED/);
+    await rm(join(env.POTA_HOME, "config.json"));
+
+    // With no binary yet, the hook entry point does not download a checker it would not run.
+    await rm(commentCheckerPaths(env).directory, { recursive: true, force: true });
+    const spawn = spawnRecorder();
+    assert.equal(startFetchWhenNeeded({ env, spawn, pluginRoot: join(home, "plugin"), autoFetch: true, projectCwd: project }), false);
+    assert.equal(await checkPostToolUse(payload, { env, spawn, pluginRoot: join(home, "plugin"), autoFetch: true }), null);
+    assert.equal(spawn.calls.length, 0);
+    await fakeChecker(env, { exit: 2, message: "COMMENT DETECTED" });
+
+    await rm(userSettings);
+    for (const name of ["settings.json", "settings.local.json"]) {
+      const projectSettings = join(project, ".claude", name);
+      await mkdir(join(project, ".claude"), { recursive: true });
+      await writeFile(projectSettings, hooks("node tools/comment_check.mjs"));
+      assert.equal(findCommentCheckHook({ env, cwd: join(project, ".git") }), projectSettings, name);
+      assert.equal(await checkPostToolUse(payload, { env }), null, name);
+      await rm(projectSettings);
+    }
+    await writeFile(join(project, ".claude", "settings.json"), "{ not json");
+    assert.match((await checkPostToolUse(payload, { env })).reason, /COMMENT DETECTED/);
+    await rm(join(project, ".claude", "settings.json"));
+
+    // Hooks of an enabled Claude Code plugin, Codex hooks.json, and another Antigravity plugin count; Pota's own do not.
+    const other = join(home, "plugins-cache", "lint-kit");
+    const potaCopy = join(home, "plugins-cache", "pota");
+    for (const dir of [other, potaCopy]) {
+      await mkdir(join(dir, "hooks"), { recursive: true });
+      await writeFile(join(dir, "hooks", "hooks.json"), hooks("node ${CLAUDE_PLUGIN_ROOT}/comment-check.mjs"));
+    }
+    await mkdir(join(home, ".claude", "plugins"), { recursive: true });
+    await writeFile(join(home, ".claude", "plugins", "installed_plugins.json"), JSON.stringify({ version: 2, plugins: {
+      "lint-kit@market": [{ scope: "user", installPath: other }], "pota@pota-harness": [{ scope: "user", installPath: potaCopy }],
+    } }));
+    await writeFile(userSettings, JSON.stringify({ enabledPlugins: { "lint-kit@market": false, "pota@pota-harness": true } }));
+    assert.equal(findCommentCheckHook({ env, cwd: project }), null, "a disabled plugin and Pota itself do not count");
+    await writeFile(userSettings, JSON.stringify({ enabledPlugins: { "lint-kit@market": true, "pota@pota-harness": true } }));
+    assert.equal(findCommentCheckHook({ env, cwd: project }), join(other, "hooks", "hooks.json"));
+    assert.equal(await checkPostToolUse(payload, { env }), null);
+    await rm(userSettings);
+
+    const hosts = { ...env, CODEX_HOME: join(home, ".codex"), ANTIGRAVITY_HOME: join(home, ".gemini", "config") };
+    await mkdir(hosts.CODEX_HOME, { recursive: true });
+    await writeFile(join(hosts.CODEX_HOME, "hooks.json"), hooks("comment-checker --stdin"));
+    assert.equal(findCommentCheckHook({ env: hosts, cwd: project }), join(hosts.CODEX_HOME, "hooks.json"));
+    await rm(join(hosts.CODEX_HOME, "hooks.json"));
+    const antigravityHook = JSON.stringify({ tool: { PostToolUse: [{ matcher: "write_to_file", hooks: [{ type: "command", command: "node ./comment_checker.mjs" }] }] } });
+    for (const name of ["pota", "style"]) {
+      await mkdir(join(hosts.ANTIGRAVITY_HOME, "plugins", name), { recursive: true });
+      await writeFile(join(hosts.ANTIGRAVITY_HOME, "plugins", name, "hooks.json"), antigravityHook);
+    }
+    assert.equal(findCommentCheckHook({ env: hosts, cwd: project }), join(hosts.ANTIGRAVITY_HOME, "plugins", "style", "hooks.json"));
+  });
+});
+
 test("a checker that outlives the budget lets the edit pass", { skip: !posix }, async () => {
   await withHome(async ({ env, project }) => {
     await fakeChecker(env, { exit: 2, message: "late", sleep: 5 });
@@ -162,6 +254,11 @@ test("a missing binary starts one detached fetch from this plugin copy only when
       assert.equal(library.calls.length, 0);
       const hook = spawnRecorder();
       await sessionStart({ spawn: hook, autoFetch: true });
+      assert.equal(hook.calls.length, 0, "a session start does not download; the first checked edit does");
+      await runStateResult("post-tool-use", {
+        root: project, payload: editPayload(project), locale: "en_US", migration: { env, pluginRoot },
+        commentChecker: { env, spawn: hook, pluginRoot, autoFetch: true },
+      });
       assert.equal(hook.calls.length, 1);
       assert.deepEqual(hook.calls[0][1], fetchArgs);
     } finally {
@@ -288,8 +385,9 @@ async function withHome(fn) {
   const home = await mkdtemp(join(tmpdir(), "pota-comment-checker-"));
   const project = join(home, "project");
   await mkdir(join(project, ".git"), { recursive: true });
-  const env = { ...process.env, POTA_HOME: join(home, "pota-home") };
+  const env = { ...process.env, POTA_HOME: join(home, "pota-home"), HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: join(home, ".claude") };
   delete env.POTA_COMMENT_CHECKER;
+  delete env.CLAUDE_PROJECT_DIR;
   await mkdir(commentCheckerPaths(env).root, { recursive: true });
   try {
     await fn({ env, project, home });

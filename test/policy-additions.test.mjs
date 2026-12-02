@@ -112,6 +112,7 @@ test("progress reports, omission disclosure, and UI show-before-build are pinned
 
 test("existing plan and memory layouts are followed, and a noticed anomaly is checked now", async () => {
   await expectTokens("skills/pota-plan/SKILL.md", ["If project instructions set a plan or memory layout, follow it: no `init`, `PLAN.md`, or `MEMORY.md`."]);
+  await expectTokens("skills/pota-plan/planning-rules.md", ["## Existing Plan and Memory Layouts", "goal start --plan \"<its repository path>\"", "only when it has a `## Request Brief` section"]);
   await expectTokens("skills/pota-work/verification.md", ["## Anomalies Found While Working", "check it before the next step or the end of the turn and report what the check showed", "never ask whether to run it", "is not a finished report"]);
   for (const path of ["claude/agents/worker.md", "agents/worker.md", "skills/pota-work/roles/worker.md"]) {
     await expectTokens(path, ["An anomaly you notice while working", "check it now when your tools can and report what the check showed"]);

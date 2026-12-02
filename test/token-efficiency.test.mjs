@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -138,6 +138,28 @@ test("hook capsules are deterministic for the same state and restore review phas
     assert.match(reviewContext, /docs\/plan\/deterministic\.md/);
     assert.match(reviewContext, /stop only if active state.*missing, unreadable, or inconsistent/i);
   });
+});
+
+test("outside a repository an idle prompt carries nothing, while SessionStart and an active goal still speak", async () => {
+  const folder = await mkdtemp(join(tmpdir(), "pota-no-repo-"));
+  const repo = await mkdtemp(join(tmpdir(), "pota-repo-"));
+  const previous = process.env.POTA_HOME;
+  process.env.POTA_HOME = `${folder}-home`;
+  try {
+    await mkdir(join(repo, ".git"));
+    const prompt = (cwd) => runStateResult("user-prompt-submit", { locale: "en-US", payload: { cwd, session_id: "no-repo", prompt: "Build it" } });
+    assert.deepEqual((await prompt(folder)).hookOutput, {});
+    assert.match((await prompt(repo)).hookOutput.hookSpecificOutput.additionalContext, /^Pota: non-trivial implementation/);
+    assert.match((await prompt(join(repo, ".git"))).hookOutput.hookSpecificOutput.additionalContext, /^Pota: non-trivial implementation/);
+    const start = await runStateResult("session-start", { locale: "en-US", payload: { cwd: folder, session_id: "no-repo" } });
+    assert.match(start.hookOutput.hookSpecificOutput.additionalContext, /^Pota kernel:/);
+    await startGoal({ root: folder, goal: "g", planId: "plan", ownerSessionId: "no-repo", tasks: [{ id: "t", title: "T" }] });
+    assert.match((await prompt(folder)).hookOutput.hookSpecificOutput.additionalContext, /^Pota kernel:.*\n?.*Current: t/s);
+  } finally {
+    if (previous === undefined) delete process.env.POTA_HOME;
+    else process.env.POTA_HOME = previous;
+    for (const path of [folder, repo, `${folder}-home`]) await rm(path, { recursive: true, force: true });
+  }
 });
 
 test("foreign sessions receive only a generic fail-closed capsule", async () => {

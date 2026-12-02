@@ -9,7 +9,7 @@ import { runLegacyRemoval } from "../scripts/pota-legacy-migration.mjs";
 import { isolatedEnv, withLegacyInstall } from "./support/legacy-install.mjs";
 
 // The doctor and the modules it loads, copied into each fixture plugin root so the CLI resolves that root.
-const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs"];
+const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-comment-hook-detect.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs"];
 
 // A plugin copy in the final 2.0.0 layout, built from the doctor's own data so it does not depend on this checkout.
 async function createPluginRoot(temp, version = "2.0.0") {
@@ -50,7 +50,7 @@ function line(lines, prefix) {
 }
 
 test("a healthy plugin copy passes with English labels and exit 0, as text and as JSON", async () => {
-  await withPlugin(async ({ env, root }) => {
+  await withPlugin(async ({ temp, env, root }) => {
     const result = await runDoctor({ env, pluginRoot: root, nodeVersion: "v22.11.0" });
     assert.equal(result.ok, true, JSON.stringify(result.checks));
     const lines = formatDoctor(result);
@@ -64,6 +64,16 @@ test("a healthy plugin copy passes with English labels and exit 0, as text and a
     assert.equal(line(lines, "OK legacy migration"), "OK legacy migration: none");
     assert.equal(lines.at(-2), "plugin-auto-update: enabled (no checks recorded yet)");
     assert.equal(lines.at(-1), "comment-checker: disabled");
+
+    // Another comment check hook in the Claude Code settings is reported; `always` keeps Pota's own check.
+    const settings = join(env.CLAUDE_CONFIG_DIR, "settings.json");
+    await mkdir(env.CLAUDE_CONFIG_DIR, { recursive: true });
+    await writeFile(settings, JSON.stringify({ hooks: { PostToolUse: [{ matcher: "Edit", hooks: [{ type: "command", command: "~/.claude/hooks/comment-checker.sh" }] }] } }));
+    const on = { ...env };
+    delete on.POTA_COMMENT_CHECKER;
+    assert.equal(formatDoctor(await runDoctor({ env: on, pluginRoot: root, cwd: temp })).at(-1), `comment-checker: deferred (another comment check hook in ${settings})`);
+    assert.match(formatDoctor(await runDoctor({ env: { ...on, POTA_COMMENT_CHECKER: "always" }, pluginRoot: root, cwd: temp })).at(-1), /^comment-checker: not downloaded yet/);
+    await rm(settings);
 
     const text = doctorCli(root, env);
     assert.equal(text.status, 0, text.stdout + text.stderr);
@@ -112,6 +122,12 @@ test("doctor reports plugin-auto-update opt-out and recorded host states without
     const recorded = await runDoctor({ env, pluginRoot: root });
     assert.equal(recorded.ok, true, "plugin-auto-update failures never fail doctor");
     assert.equal(recorded.pluginAutoUpdate, "claude updated 2.6.5, codex failed (network timeout)");
+    // The recorded version is the one seen at the last check, so the line says when that was.
+    await writeFile(join(updateDir, "state-antigravity.json"), JSON.stringify({
+      schemaVersion: 1, host: "antigravity", currentVersion: "2.9.0", lastStatus: "up-to-date", lastCheckedAt: "2026-12-02T00:18:26.825Z",
+    }));
+    assert.equal((await runDoctor({ env, pluginRoot: root })).pluginAutoUpdate, "claude updated 2.6.5, codex failed (network timeout), antigravity up-to-date 2.9.0 as of 2026-12-02");
+    await rm(join(updateDir, "state-antigravity.json"));
     const lines = formatDoctor(recorded);
     assert.equal(lines.at(-2), "plugin-auto-update: claude updated 2.6.5, codex failed (network timeout)");
     assert.equal(lines.at(-1), "comment-checker: disabled");

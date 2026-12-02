@@ -2,6 +2,8 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [ChatGPT Desktop·Codex Pota DAG MCP App, Pota 2.3.0 릴리스](chatgpt-codex-dag-panel.md): 3호스트 DAG 4탭·인스펙터·승인 게이트·`dag` 스킬, `2.3.0` 배포.
+- [Pota 2.2.2 릴리스](release-2.2.2.md): Claude `icon`·`author`, Antigravity `open_pota_dag` 자동 호출·MCP 자동 복구, `2.2.2` 배포.
 - [Antigravity 모델 분류·라우팅 확장 및 `goal finish` effort 우회](antigravity-model-routing.md): Antigravity 실모델 4-tier 분류·설계 게이트, 선택적 `swarm` 지침, `goal finish --allow-inherited-effort`를 추가했습니다.
 - [Antigravity Pota DAG 사이드바/보조 패널 (MCP App)](antigravity-dag-panel.md): `mcp_config.json`, zero-dep MCP App 서버·HTML UI(`aux_pane`/`global`), 워크스페이스 레지스트리, 완료 서브에이전트 유휴 정책 추가.
 

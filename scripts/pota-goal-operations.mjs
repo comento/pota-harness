@@ -10,7 +10,7 @@ import {
 } from "./pota-model-tier.mjs";
 import { recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
 import {
-  REPLAN_STEER_VALUES, prepareSteeringEntry, readPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, validSteerKind,
+  REPLAN_STEER_VALUES, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, validSteerKind,
   writeSteeringEntriesUnlocked,
 } from "./pota-goal-steering.mjs";
 import {
@@ -210,7 +210,7 @@ export async function replanGoal({ root = process.cwd(), tasks, steer, reason } 
     assertGoalMutable(state);
     if (state.goal.status !== "active") throw new Error("Only an active goal can be replanned");
     // A plan file needs both flags; an uninspectable plan accepts them but records only when both are given.
-    const planInspectable = readPlanText(root, state.goal.planId) !== null;
+    const planInspectable = readPotaPlanText(root, state.goal.planId) !== null;
     if ((planInspectable || steerGiven || reasonGiven) && !(steerGiven && reasonGiven)) {
       throw new Error(`goal replan on plan ${state.goal.planId} requires --steer <${REPLAN_STEER_VALUES.join("|")}> and --reason <text>; use correction, addition, or redirect for a user steering and none for a replan that is not one`);
     }

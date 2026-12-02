@@ -15,6 +15,8 @@
 
 ## Completed Plans
 
+- [dormant-followups](docs/plan/dormant-followups.md): 계획 경로·측정 도구·긴 루프 측정·미확인 Stop 문장·지연 내려받기·hook 감지 확대·doctor 표시·저장소 밖 한 줄 생략, 릴리스 없음
+- [comment-checker-defer](docs/plan/comment-checker-defer.md): 주석 검사를 코드 수정에만 적용하고 유사 도구가 있으면 물러남, 릴리스 없음
 - [quiet-idle-capsule](docs/plan/quiet-idle-capsule.md): idle 캡슐 한 줄화, 기존 체계 존중, 발견한 이상 확인 규칙, `2.11.0` 릴리스
 - [capsule-delivery-experiment-2](docs/plan/capsule-delivery-experiment-2.md): idle 캡슐 전달 방식 2차 실험(큰 요청·긴 세션)과 최종 수정 방안, 릴리스 없음
 - [capsule-delivery-experiment](docs/plan/capsule-delivery-experiment.md): idle 캡슐 전달 방식(매 프롬프트 대 세션 시작 1회) 측정 실험, 릴리스 없음
@@ -35,5 +37,3 @@
 - [결함 판정과 가벼운 경로 정리, Pota 2.6.0 릴리스](docs/plan/defect-triage-exits.md): main 모델 게이트 Heavy 한정, 결함 판정 문구, `goal cancel --reason` 출구, foreign 캡슐 완화.
 - [DAG 패널에서 막힌 task 재시도, Pota 2.5.0 릴리스](docs/plan/dag-retry-blocked-task.md): `goal retry`, `pota_dag_action` `retry_task`, 패널 재시도 버튼.
 - [OmO 비교에서 고른 게이트·기록 추가, Pota 2.4.0 릴리스](docs/plan/omo-inspired-gates.md): 완료 주장 대조, 메모리 `Paths:` 알림, Heavy `planReview`, `ESCALATE:`·Learnings, Antigravity·Codex 역할 정의.
-- [ChatGPT Desktop·Codex Pota DAG MCP App, Pota 2.3.0 릴리스](docs/plan/chatgpt-codex-dag-panel.md): 3호스트 DAG 4탭·인스펙터·승인 게이트·`dag` 스킬, `2.3.0` 배포.
-- [Pota 2.2.2 릴리스](docs/plan/release-2.2.2.md): Claude `icon`·`author`, Antigravity `open_pota_dag` 자동 호출·MCP 자동 복구, `2.2.2` 배포.

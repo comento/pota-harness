@@ -4,7 +4,7 @@ import { lstat, readFile, readdir, rename, rm } from "node:fs/promises";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { potaHome, goalStateDirectory, repositoryId } from "./pota-paths.mjs";
 import { assertNoSymlinkComponents, safeWriteFile } from "./pota-safe-fs.mjs";
-import { readSteeringEntries, steeringCounts } from "./pota-goal-steering.mjs";
+import { isPotaPlan, readSteeringEntries, steeringCounts } from "./pota-goal-steering.mjs";
 
 export const GOAL_HISTORY_SCHEMA_VERSION = 1;
 export const GOAL_HISTORY_MAX_RECORDS = 200;
@@ -41,6 +41,8 @@ export function memoryPromotionStatus(root, planId) {
     const stat = lstatSync(target);
     if (!stat.isFile() || stat.size > PLAN_FILE_MAX_BYTES) return "unknown";
     const text = readFileSync(target, "utf8");
+    // A plan kept in the repository's own layout decides memory its own way: no reminder.
+    if (!isPotaPlan(planId, text)) return "unknown";
     for (const match of text.matchAll(memoryPromotionLine)) {
       const value = match[1].trim();
       if (value.length === 0 || /^<.*>$/.test(value)) continue;
