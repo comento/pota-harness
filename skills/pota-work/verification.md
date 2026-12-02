@@ -65,6 +65,15 @@ The decision line is required; the note is optional. When nothing qualifies, do 
 - Do not hand the wait to the user ("I'll continue once CI passes") while steps the request asked for remain. End the turn only when the wait needs the user (an approval, a credential, a manual action) or exceeds what the host can wait for; then say exactly what is pending and what you will do next.
 - A failed external check is a failed gate: read the failing output, fix, and rerun within the loop budget.
 
+## Progress Reports
+
+The user may have no DAG panel, so the chat is where they see the work.
+
+- When a task starts and when it completes, tell the user in one or two lines: which task, where it sits in the roadmap (`k/n`), what it finished, and what comes next. `goal task` and `goal finish` print a `Pota progress:` line at each transition; relay it in the user's language instead of keeping it to yourself. Marking a task completed without telling the user what was completed is an unreported completion.
+- A task that built or changed something the user can see (a screen, a component, a page, a CLI output format) shows it when the task completes, before the next task starts: a screenshot or preview sent to the user, or the exact way to open it. Do not build on a UI the user has not seen.
+- When later tasks build on that UI, plan the first of them with `"approvalGate": true` so the work waits for the user's look; with nothing built on it, show it and continue.
+- A worker reports to the orchestrator; the orchestrator relays to the user.
+
 ## End State and Closing
 
 - The plan's `End state` decides where the work ends. With a `deliver` task, complete it only after `endState` evidence that reads the outside state (merged commit, tag, deployed or installed version), then `goal finish` with the same reading. Go no further than the stated end state.

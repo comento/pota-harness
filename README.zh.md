@@ -233,6 +233,7 @@ Pota 把数据放在 `POTA_HOME`(默认 `~/.pota`)下，由所有 host 的 plugi
 - Memory paths: `docs/memory` 的 note 可以在 `Summary:` 行下加 `Paths: <逗号分隔的仓库相对 path 前缀或 glob>`(最多 8 项；`*` 匹配一段 path，`**` 匹配多段)。编辑成功后，PostToolUse hook 每次最多提示 3 个 path 与被编辑文件匹配的 notes，每个 session 每个 note 一次，其余在之后的编辑中提示。`pota memory check` 将无效项报告为 `paths-invalid`。
 - Heavy plan review: 在 Heavy Path 上，`heavy-design` task 还需要 `planReview` evidence。更强 tier 上独立的只读 reviewer 默认通过，只有在对照仓库文件确认存在 blocker 时才驳回；重新 review 一次，之后记为 blocker。
 - Escalation 与 learnings: 无法在自身 tier 完成的 worker 以 `ESCALATE: <reason>` 开始其 final report，orchestrator 向上一个 tier 重新 dispatch(止于 model ceiling)。worker 以 `LEARNINGS:` 结束报告；orchestrator 将其追加到计划的 `## Learnings`，传给后续 task，并用于 memory promotion 的决定。
+- 进度报告:每个 task 开始和完成时都会输出一行 `Pota progress:`(已完成的 task 数、当前和下一个 task),agent 会把它转达给用户,因此没有 DAG 面板也能看到工作进展。构建或修改了 UI 的 task 会在下一个 task 开始前展示结果,请求中提到的事项若要舍弃,会在工作开始前告知。没有所属会话的 goal 只会拦截一次无关会话的停止。
 
 ## DAG Panel
 

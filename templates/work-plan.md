@@ -23,7 +23,7 @@ Describe the observable result.
 - Interpreted outcome: <what must be true when the work is complete>
 - End state: <the last step the request asks for: local change | commit | push | PR | merge to <branch> | tag/release | deploy | local install; go exactly that far>
 - Scope: <what this plan changes>
-- Non-scope: <what it deliberately leaves alone>
+- Non-scope: <what it deliberately leaves alone; an item the request named goes here only after the user was told>
 - Prior records: <consulted plans, memory notes, and past steering, with the recurring follow-ups found | none: reason>
 - Real-world observations: <customer/usage facts not visible in the repo, and known pitfalls | none: repo-only task>
 - Verification split:

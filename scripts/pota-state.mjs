@@ -135,7 +135,22 @@ export async function runStateResult(event = "manual", {
       subagent: event === "subagent-stop",
       agentId: payload?.agent_id,
     });
+    // A goal nobody owns blocks each session once per revision; the repeat is allowed so an unrelated session can end.
+    const unownedSession = gate.block && event === "stop" ? unownedStopSession(state, payload) : null;
+    if (unownedSession && await alreadyBlockedUnowned(resolvedRoot, state, unownedSession)) {
+      return {
+        status: 0,
+        message: ko
+          ? "Pota 종료 게이트: 소유자가 없는 목표를 이 세션에 이미 안내했으므로 종료를 허용합니다."
+          : "Pota stop gate: this session was already told about the ownerless goal; allowing stop.",
+        hookOutput: { continue: true },
+      };
+    }
     const progressed = gate.block ? await recordStopProgress(resolvedRoot, state, event, payload) : false;
+    if (unownedSession) {
+      await recordUnownedBlock(resolvedRoot, state, unownedSession);
+      gate.reason = `${gate.reason}${unownedClaimSentence(unownedSession)}`;
+    }
     const claim = gate.block && claimReceipt.enabled !== false && typeof payload?.last_assistant_message === "string"
       ? detectCompletionClaim(payload.last_assistant_message)
       : null;
@@ -278,6 +293,34 @@ async function promptContextResult(event, { ko, resolvedRoot, payload }) {
     ? "Pota worktree 점검: 현재 worktree에 속하지 않는 stale Pota 상태를 제거했습니다."
     : "Pota worktree check: removed stale Pota state that did not belong to this worktree.";
   return prependContext(result, notice);
+}
+
+function unownedStopSession(state, payload) {
+  if (state?.goal?.ownerSessionId) return null;
+  const id = payload?.session_id;
+  if (typeof id !== "string" || id.length === 0) return null;
+  const clean = Array.from(id.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ")).slice(0, 128).join("");
+  return clean.trim().length > 0 ? clean : null;
+}
+
+function unownedClaimSentence(sessionId) {
+  return ` No session owns this goal. If this session is working on it, run goal claim --session ${sessionId}; if this turn's request is unrelated, leave the goal as it is and end the turn.`;
+}
+
+async function readGuardScopes(root, state) {
+  const previous = await readStopGuard(root);
+  return previous?.goalId === state.goal.id && previous?.scopes && typeof previous.scopes === "object" ? previous.scopes : {};
+}
+
+async function alreadyBlockedUnowned(root, state, sessionId) {
+  return (await readGuardScopes(root, state))[`unowned:${sessionId}`] === state.revision;
+}
+
+async function recordUnownedBlock(root, state, sessionId) {
+  // Read again after recordStopProgress wrote, so the two records stay in one scopes object.
+  const scopes = await readGuardScopes(root, state);
+  const entries = Object.entries({ ...scopes, [`unowned:${sessionId}`]: state.revision }).slice(-16);
+  await writeStopGuard(root, { goalId: state.goal.id, scopes: Object.fromEntries(entries) });
 }
 
 async function recordStopProgress(root, state, event, payload) {

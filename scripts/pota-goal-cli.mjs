@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { currentTask } from "./pota-goal-policy.mjs";
 import { memoryPromotionReminder } from "./pota-goal-history.mjs";
 import { hostSessionId, mainModelGateEnabled } from "./pota-goal-state.mjs";
 import { invalidModelCeilingWarning, resolveModelCeiling } from "./pota-model-ceiling.mjs";
@@ -80,7 +81,8 @@ export async function runGoalCli(args, {
       tasks,
       completionCriteria: splitValues(options.criteria),
       requiredEvidence: options.requiredEvidence ? splitValues(options.requiredEvidence) : defaultGoalEvidence,
-      ownerSessionId: options.session,
+      // Without --session the host session owns the goal; an unowned goal makes every session its owner.
+      ownerSessionId: options.session ?? sessionId ?? undefined,
       evidencePolicy: options.evidencePolicy ?? options["evidence-policy"] ?? "tool-bound",
     });
     emit(JSON.stringify(state));
@@ -122,6 +124,9 @@ export async function runGoalCli(args, {
       modelCeiling: modelCeiling(),
     });
     emit(JSON.stringify(state));
+    const taskLine = taskProgressLine(state, options.task ?? (taskAction ? positional[1] : positional[0]));
+    // Only under --quiet: without it stdout carries the state JSON and stderr stays reserved for warnings.
+    if (taskLine && options.quiet) stdout(taskLine);
     reportMainModelWaiver();
     reportRequestBriefWaiver();
     return state;
@@ -256,6 +261,7 @@ export async function runGoalCli(args, {
       modelCeiling: modelCeiling(),
     });
     emit(JSON.stringify({ id: state.goal.id, status: state.goal.status }));
+    if (options.quiet) stdout(finishProgressLine(state));
     reportMainModelWaiver();
     reportRequestBriefWaiver();
     return state;
@@ -440,4 +446,35 @@ function taskStatusFromAction(value) {
     blocked: "blocked",
     pending: "pending",
   }[value] ?? null;
+}
+
+// Progress lines make each task transition visible to the user even without the DAG panel.
+function progressTitle(value) {
+  const text = String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+  return text.length <= 40 ? text : `${text.slice(0, 39)}…`;
+}
+
+function doneCount(state) {
+  return state.tasks.filter((task) => task.status === "completed").length;
+}
+
+// A very long task id must not push the line past the 320-character bound.
+function boundedLine(line) {
+  return line.length <= 320 ? line : `${line.slice(0, 319)}…`;
+}
+
+function taskProgressLine(state, taskId) {
+  const task = state.tasks.find((item) => item.id === taskId);
+  if (!task || (task.status !== "active" && task.status !== "completed")) return "";
+  const head = `Pota progress: ${doneCount(state)}/${state.tasks.length} done.`;
+  const label = `${task.id} (${progressTitle(task.title)})`;
+  if (task.status === "active") return boundedLine(`${head} Started ${label}. Tell the user in one line where the work stands.`);
+  const next = state.tasks.find((item) => item.status === "active" && item.id !== task.id)
+    ?? currentTask({ ...state, tasks: state.tasks.filter((item) => item.status !== "completed") });
+  const nextLabel = next && next.status !== "completed" ? `${next.id} (${progressTitle(next.title)})` : "none";
+  return boundedLine(`${head} Completed ${label}. Next: ${nextLabel}. Tell the user now what this task finished and what comes next; if it built or changed UI, show it before starting the next task.`);
+}
+
+function finishProgressLine(state) {
+  return boundedLine(`Pota progress: ${state.tasks.length}/${state.tasks.length} done. Goal completed: ${progressTitle(state.goal.title)}. Tell the user what was delivered and show the evidence, including any UI that was built.`);
 }

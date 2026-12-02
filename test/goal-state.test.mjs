@@ -792,7 +792,7 @@ test("active context resumes a blocked task instead of reporting all tasks compl
 
 test("Stop returns the Codex continuation JSON only for an active current task", async () => {
   await withTempRoot(async (root) => {
-    const active = await createTwoTaskGoal(root);
+    const active = await createTwoTaskGoal(root, "s1");
     const blocked = await runStateResult("stop", { root, locale: "en-US", payload: { cwd: root, session_id: "s1", turn_id: "t1" } });
     assert.equal(blocked.status, 0);
     assert.equal(blocked.hookOutput.decision, "block");
@@ -820,7 +820,7 @@ test("Stop returns the Codex continuation JSON only for an active current task",
 
 test("Stop keeps blocking continued turns while the goal makes progress", async () => {
   await withTempRoot(async (root) => {
-    await createTwoTaskGoal(root);
+    await createTwoTaskGoal(root, "s1");
     const payload = { cwd: root, session_id: "s1", turn_id: "t1" };
     const first = await runStateResult("stop", { root, locale: "en-US", payload });
     assert.equal(first.hookOutput.decision, "block");
@@ -930,12 +930,13 @@ test("SubagentStop only blocks the current task assigned to the stopping agent",
   });
 });
 
-async function createTwoTaskGoal(root) {
+async function createTwoTaskGoal(root, ownerSessionId) {
   return startGoal({
     root,
     goal: "Complete goal state coverage",
     planId: "docs/plan/goal-state.md",
     evidencePolicy: "declared",
+    ownerSessionId,
     tasks: [{ id: "first", title: "First task" }, { id: "second", title: "Second task" }],
   });
 }
