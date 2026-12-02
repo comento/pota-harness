@@ -84,6 +84,18 @@ function labelFilled(lines, labelPattern) {
 
 const labelPattern = (label) => new RegExp(`^\\s*[-*]\\s*${label}\\s*:\\s*(.*)$`);
 
+// A plan under docs/plan/ is always a Pota plan. A file elsewhere belongs to the repository's own planning layout and
+// counts as one only when it carries the section; otherwise the gates treat it like a plan that cannot be inspected.
+export function isPotaPlan(planId, text) {
+  const id = String(planId).replace(/\\/g, "/").replace(/^\.\//, "");
+  return id.startsWith("docs/plan/") || /^## Request Brief[ \t]*$/m.test(text);
+}
+
+export function readPotaPlanText(root, planId) {
+  const text = readPlanText(root, planId);
+  return text !== null && isPotaPlan(planId, text) ? text : null;
+}
+
 export function missingRequestBriefLabels(text) {
   const lines = requestBriefLines(text);
   return REQUEST_BRIEF_LABELS.filter((label) => !labelFilled(lines, labelPattern(label)));
@@ -91,7 +103,7 @@ export function missingRequestBriefLabels(text) {
 
 // Gate 1: null when the plan cannot be inspected or the brief is complete, else the missing labels.
 export function requestBriefGateError(root, planId, taskId) {
-  const text = readPlanText(root, planId);
+  const text = readPotaPlanText(root, planId);
   if (text === null) return null;
   const missing = missingRequestBriefLabels(text);
   if (missing.length === 0) return null;
@@ -100,7 +112,7 @@ export function requestBriefGateError(root, planId, taskId) {
 
 // Gate 4: the n-th steering needs an S<n> entry in the Steering log, and a Current request line for n >= 2 or redirect.
 export function steeringBriefError(root, planId, seq, kind) {
-  const text = readPlanText(root, planId);
+  const text = readPotaPlanText(root, planId);
   if (text === null) return null;
   const lines = requestBriefLines(text);
   const entry = new RegExp(`^\\s*[-*]\\s+S${seq}\\s*\\(${kind}\\)\\s*:\\s*(.*)$`);

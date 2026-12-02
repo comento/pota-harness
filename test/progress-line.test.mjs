@@ -83,7 +83,7 @@ test("task start, completion, and finish print the progress block", async () => 
     assert.equal(finishLines[1], "Roadmap: ✓ First task → ✓ Second task");
     assert.equal(finishLines[2], "Goal completed: Progress goal");
     assert.match(finishLines[3], /^Evidence: finalReview exit 0 — /);
-    assert.equal(finishLines[4], "Show the user this roadmap, what was delivered, and its evidence, in their language. Attach image evidence files to the message itself, including any UI that was built.");
+    assert.equal(finishLines[4], "Show the user this roadmap, what was delivered, and its evidence, in their language. Attach image evidence files to the message itself, including any UI that was built. If the result leaves work the request still needs and your tools can do, do it before that report instead of listing it.");
     assert.equal(finishLines.length, 5);
   });
 });

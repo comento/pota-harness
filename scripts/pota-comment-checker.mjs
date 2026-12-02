@@ -5,6 +5,7 @@ import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync,
 import { isAbsolute, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLifecycleLock } from "./pota-lifecycle-lock.mjs";
+import { findCommentCheckHook } from "./pota-comment-hook-detect.mjs";
 import { potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 import { readJsonFile, writeJsonAtomic } from "./pota-safe-fs.mjs";
 
@@ -34,6 +35,8 @@ const MAX_REASON_CHARS = 4_000;
 const BACKOFF_BASE_MS = 60 * 60 * 1000;
 const BACKOFF_MAX_MS = 24 * 60 * 60 * 1000;
 const OFF_VALUES = new Set(["0", "false", "off", "no"]);
+// Comments in configuration files are usually the documentation; the checker itself already skips Markdown and JSON.
+const CONFIG_FILE = /(?:\.(?:ya?ml|toml|ini|cfg|conf|properties)|(?:^|[\\/])\.env[^\\/]*)$/i;
 const EDIT_TOOLS = new Set(["write", "edit", "multiedit", "multi_edit", "apply_patch"]);
 
 if (isCliEntry()) {
@@ -66,12 +69,29 @@ export function releaseAsset(platform = process.platform, arch = process.arch) {
 }
 
 // On by default. POTA_COMMENT_CHECKER=0|false|off|no or config.json `commentChecker: false` turns both the check and
-// the download off. An unreadable config.json keeps it on: the check only reads the edited text.
-export function commentCheckerEnabled(env = process.env) {
-  const raw = env.POTA_COMMENT_CHECKER;
-  if (typeof raw === "string" && OFF_VALUES.has(raw.trim().toLowerCase())) return false;
+// the download off; `always` (either place) keeps checking when another comment check hook exists. An unreadable
+// config.json keeps the default: the check only reads the edited text.
+function commentCheckerSetting(env) {
+  const raw = typeof env.POTA_COMMENT_CHECKER === "string" ? env.POTA_COMMENT_CHECKER.trim().toLowerCase() : "";
+  if (OFF_VALUES.has(raw)) return "off";
+  if (raw === "always") return "always";
   const config = readJsonFile(join(potaHome(env), "config.json"));
-  return !(config.status === "ok" && config.value?.commentChecker === false);
+  const value = config.status === "ok" ? config.value?.commentChecker : undefined;
+  return value === false ? "off" : value === "always" ? "always" : "auto";
+}
+
+export function commentCheckerEnabled(env = process.env) {
+  return commentCheckerSetting(env) !== "off";
+}
+
+export function isConfigFile(filePath) {
+  return CONFIG_FILE.test(String(filePath ?? ""));
+}
+
+export { findCommentCheckHook };
+
+function deferredTo(env, cwd) {
+  return commentCheckerSetting(env) === "always" ? null : findCommentCheckHook({ env, cwd });
 }
 
 export function binaryReady(paths) {
@@ -86,11 +106,13 @@ export async function checkPostToolUse(payload, {
   platform = process.platform, arch = process.arch, budgetMs = CHECK_BUDGET_MS, autoFetch = false,
 } = {}) {
   if (!commentCheckerEnabled(env)) return null;
-  const requests = extractCheckRequests(payload);
+  const requests = extractCheckRequests(payload).filter((request) => !isConfigFile(request.filePath));
   if (requests.length === 0 || !releaseAsset(platform, arch)) return null;
+  const projectCwd = typeof payload?.cwd === "string" ? payload.cwd : process.cwd();
+  if (deferredTo(env, projectCwd)) return null;
   const paths = commentCheckerPaths(env, platform);
   if (!binaryReady(paths)) {
-    startFetchWhenNeeded({ env, spawn, pluginRoot, now, platform, arch, autoFetch });
+    startFetchWhenNeeded({ env, spawn, pluginRoot, now, platform, arch, autoFetch, projectCwd });
     return null;
   }
   const deadline = Date.now() + budgetMs;
@@ -247,11 +269,12 @@ export function runChecker(binary, hookInput, { timeoutMs = CHECK_BUDGET_MS, spa
 // has a pinned asset, the binary is missing, no backoff is pending, and no live fetch holds the lock. Never throws.
 export function startFetchWhenNeeded({
   env = process.env, spawn = spawnProcess, pluginRoot = resolvePluginRoot(import.meta.url), now = new Date(),
-  platform = process.platform, arch = process.arch, autoFetch = false,
+  platform = process.platform, arch = process.arch, autoFetch = false, projectCwd = process.cwd(),
 } = {}) {
   try {
     if (autoFetch !== true) return false;
     if (!commentCheckerEnabled(env) || !releaseAsset(platform, arch)) return false;
+    if (deferredTo(env, projectCwd)) return false;
     const paths = commentCheckerPaths(env, platform);
     if (binaryReady(paths)) return false;
     const next = Date.parse(readState(paths)?.nextAttemptAt ?? "");
@@ -353,15 +376,17 @@ function removeAgedLock(paths) {
 }
 
 // One informational status line.
-export function commentCheckerStatusLine(env = process.env, platform = process.platform, arch = process.arch) {
+export function commentCheckerStatusLine(env = process.env, platform = process.platform, arch = process.arch, cwd = process.cwd()) {
   if (!commentCheckerEnabled(env)) return "comment-checker: disabled";
+  const other = deferredTo(env, cwd);
+  if (other) return `comment-checker: deferred (another comment check hook in ${other})`;
   if (!releaseAsset(platform, arch)) return `comment-checker: unsupported platform ${platform}-${arch}`;
   const paths = commentCheckerPaths(env, platform);
   if (binaryReady(paths)) return `comment-checker: ready ${COMMENT_CHECKER_VERSION}`;
   const lastError = readState(paths)?.lastError;
   return lastError
     ? `comment-checker: not downloaded (last attempt failed: ${lastError})`
-    : "comment-checker: not downloaded yet (fetched in the background at the next session start)";
+    : "comment-checker: not downloaded yet (fetched in the background at the first checked edit)";
 }
 
 async function download(fetchImpl, url) {
