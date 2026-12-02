@@ -104,6 +104,11 @@ function validateReceipt(receipt, state) {
   validReceiptCommand(receipt.command);
   if (receipt.exitCode !== 0) throw new Error("evidence exitCode must be 0");
   validTimestamp(receipt.timestamp);
+  if (receipt.artifacts !== undefined) {
+    if (!Array.isArray(receipt.artifacts) || receipt.artifacts.some((item) => typeof item !== "string" || item.length === 0)) {
+      throw new Error("evidence.artifacts must be an array of non-empty strings");
+    }
+  }
   if (validReceiptSource(receipt.source) === "tool") {
     normalizeToolEvidence({ argv: receipt.argv, outputDigest: receipt.outputDigest, summary: receipt.summary, fingerprint: receipt.workspaceFingerprint, watchPaths: receipt.watchPaths });
   }
