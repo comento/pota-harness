@@ -7,12 +7,14 @@
 
 
 
+
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
 
 ## Completed Plans
 
+- [progress-roadmap-evidence](docs/plan/progress-roadmap-evidence.md): 진행 보고를 로드맵·끝난 task·증거·다음 task 블록으로, `goal verify --artifact`, `2.10.1` 릴리스
 - [progress-report-and-ownerless-goal](docs/plan/progress-report-and-ownerless-goal.md): 소유자 없는 goal의 Stop 완화, 요청 항목 축소 고지, `Pota progress:` 진행 줄과 UI 시연 규칙, `2.10.0` 릴리스
 - [ui-designer-agent](docs/plan/ui-designer-agent.md): 프론트엔드 초안·UI 전담 `ui-designer` 에이전트 추가, 8개 README 갱신 및 `2.9.0` 릴리즈
 - [release-2.8.1](docs/plan/release-2.8.1.md): Antigravity 모델 리스트 매핑 갱신 2.8.1 버전 범프 및 dev→main 배포·태그 릴리스
@@ -36,4 +38,3 @@
 - [Antigravity Pota DAG 사이드바/보조 패널 (MCP App)](docs/plan/antigravity-dag-panel.md): `mcp_config.json`, zero-dep MCP App 서버·HTML UI(`aux_pane`/`global`), 워크스페이스 레지스트리, 완료 서브에이전트 유휴 정책 추가.
 
 - [DAG 창에서 실행 중인 task 열기, Pota 2.1.0 릴리스](docs/plan/dag-open-running-task.md): Claude Code DAG 창의 실행 중 카드를 누르면 에이전트 대화가 열리며 `main` 병합과 태그 `v2.1.0`으로 릴리스했습니다.
-- [호스트 플러그인 설치 전환, Pota 2.0.0 릴리스](docs/plan/plugin-native-install.md): npm 설치 프로그램을 없애고 저장소 루트를 Claude Code·Codex·Antigravity CLI 플러그인으로 배포했으며 `main` 병합과 태그 `v2.0.0`으로 릴리스했습니다.

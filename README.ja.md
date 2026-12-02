@@ -233,7 +233,7 @@ Pota は data を `POTA_HOME`(既定 `~/.pota`)の下に置き、すべての ho
 - Memory paths: `docs/memory` の note は `Summary:` 行の下に `Paths: <カンマ区切りのリポジトリ相対 path prefix または glob>` を置けます(最大 8 件。`*` は path の 1 区間、`**` は複数区間)。編集が成功した後、PostToolUse hook は編集した file に path が合う note を一度に最大 3 件、session・note ごとに 1 回通知し、残りは次の編集で通知します。`pota memory check` は不正な項目を `paths-invalid` と報告します。
 - Heavy plan review: Heavy Path では `heavy-design` task も `planReview` evidence を必要とします。より強い tier の別の読み取り専用 reviewer は既定で承認し、repository の file で確認した blocker がある場合だけ差し戻します。再 review は 1 回で、その後は blocker とします。
 - Escalation と learnings: 自分の tier で終えられない worker は final report を `ESCALATE: <reason>` で始め、orchestrator が 1 tier 上へ再 dispatch します(model ceiling で止まる)。worker は report を `LEARNINGS:` で終え、orchestrator はそれを plan の `## Learnings` に追記し、後続 task に渡し、memory promotion の判断に使います。
-- 進捗報告: 各 task の開始と完了のたびに `Pota progress:` 行(完了した task 数、現在と次の task)が出力され、agent がそれをユーザーに伝えるため、DAG パネルがなくても作業を確認できます。UI を作成または変更した task は次の task を始める前にそれを見せ、依頼に含まれていた項目を外す場合は作業を始める前に報告します。所有セッションのない goal は、無関係なセッションの停止を一度だけ止めます。
+- 進捗報告: 各 task の開始と完了のたびに `Pota progress:` ブロック(ロードマップ、完了した内容とその証拠、次の task)が出力され、agent がそれをユーザーに伝えるため、DAG パネルがなくても作業を確認できます。証拠が画像の場合は `goal verify --artifact` で記録し、agent がその画像をメッセージに添付します。UI を作成または変更した task は次の task を始める前にそれを見せ、依頼に含まれていた項目を外す場合は作業を始める前に報告します。所有セッションのない goal は、無関係なセッションの停止を一度だけ止めます。
 
 ## DAG Panel
 

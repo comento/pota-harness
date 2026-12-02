@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { normalizeVerificationArgv, normalizeWatchPaths, runVerificationEvidence, workspaceFingerprint } from "./pota-goal-evidence.mjs";
+import { normalizeArtifacts, normalizeVerificationArgv, normalizeWatchPaths, runVerificationEvidence, workspaceFingerprint } from "./pota-goal-evidence.mjs";
 import { readGoalState } from "./pota-goal-state.mjs";
 import { readSteeringEntries, steeringCounts } from "./pota-goal-steering.mjs";
 import {
@@ -18,7 +18,7 @@ async function recordEvidence({
   root = process.cwd(), taskId, kind, scope = "task", command, exitCode,
   timestamp: receiptTimestamp, goalId, planId, source, argv, outputDigest,
   summary, workspaceFingerprint: fingerprint, watchPaths = [], expectedIdentity,
-  expectedFingerprint,
+  expectedFingerprint, artifacts = [],
 } = {}) {
   const normalizedScope = validReceiptScope(scope);
   const normalizedTaskId = normalizedScope === "task" ? requiredText(taskId, "taskId") : undefined;
@@ -56,6 +56,7 @@ async function recordEvidence({
       timestamp: normalizedTimestamp,
       source: normalizedSource,
       ...toolFields,
+      ...(artifacts.length > 0 ? { artifacts } : {}),
     };
     state.receipts.push(receipt);
     if (task) task.updatedAt = timestamp();
@@ -66,8 +67,9 @@ async function recordEvidence({
 
 export async function verifyAndRecord({
   root = process.cwd(), taskId, kind, scope = "task", argv, watchPaths = [],
-  runner, timeoutMs = 600_000,
+  runner, timeoutMs = 600_000, artifacts,
 } = {}) {
+  const normalizedArtifacts = normalizeArtifacts(root, artifacts);
   const normalizedArgv = normalizeVerificationArgv(argv);
   const normalizedWatchPaths = normalizeWatchPaths(root, watchPaths);
   const normalizedScope = validReceiptScope(scope);
@@ -126,6 +128,7 @@ export async function verifyAndRecord({
       planId: identity.planId,
       expectedIdentity: identity,
       expectedFingerprint: evidence.workspaceFingerprint,
+      artifacts: normalizedArtifacts,
     });
     receipts.push(state.receipts.at(-1));
   }
@@ -135,8 +138,9 @@ export async function verifyAndRecord({
 // Completes the active task, proves every goal-level evidence kind with one run, and completes the goal.
 export async function finishGoal({
   root = process.cwd(), argv = [], watchPaths = [], runner, timeoutMs = 600_000, onTerminal, effortWaiver, mainModelWaiver, sessionId = null,
-  mainModelGate = true, modelCeiling = null, requestBriefWaiver,
+  mainModelGate = true, modelCeiling = null, requestBriefWaiver, artifacts,
 } = {}) {
+  const normalizedArtifacts = normalizeArtifacts(root, artifacts);
   const waiver = optionalText(mainModelWaiver, "mainModelWaiver");
   const initialState = await readGoalState({ root });
   if (!initialState) throw new Error("No Pota goal state exists; start a goal first");
@@ -154,7 +158,7 @@ export async function finishGoal({
     await setTaskStatus({ root, taskId: active.id, status: "completed", effortWaiver, mainModelWaiver: waiver, sessionId, mainModelGate, modelCeiling, requestBriefWaiver });
   }
   if (goalKinds.length > 0) {
-    await verifyAndRecord({ root, scope: "goal", kind: goalKinds, argv, watchPaths, runner, timeoutMs });
+    await verifyAndRecord({ root, scope: "goal", kind: goalKinds, argv, watchPaths, runner, timeoutMs, artifacts: normalizedArtifacts });
   }
   return transitionGoal({ root, status: "completed", onTerminal, mainModelWaiver: waiver, sessionId, mainModelGate, modelCeiling });
 }

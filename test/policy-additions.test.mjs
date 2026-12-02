@@ -100,12 +100,12 @@ test("pota-consult mode contracts are pinned across skill, request-brief, templa
 });
 
 test("progress reports, omission disclosure, and UI show-before-build are pinned on every surface", async () => {
-  await expectTokens("skills/pota-work/verification.md", ["## Progress Reports", "Pota progress:", "\"approvalGate\": true"]);
+  await expectTokens("skills/pota-work/verification.md", ["## Progress Reports", "Pota progress:", "\"approvalGate\": true", "--artifact", "Evidence files:"]);
   await expectTokens("skills/pota-plan/planning-rules.md", ["## Progress Reports", "approvalGate"]);
   await expectTokens("skills/pota-plan/request-brief.md", ["never an `inferred` assumption", "Non-scope"]);
   await expectTokens("skills/pota-work/SKILL.md", ["progress reports", "tell the user what it finished"]);
   await expectTokens("templates/work-plan.md", ["only after the user was told"]);
   for (const path of ["README.md", "README.ko.md", "README.ja.md", "README.zh.md", "README.es.md", "README.fr.md", "README.de.md", "README.pt.md"]) {
-    await expectTokens(path, ["Pota progress:"]);
+    await expectTokens(path, ["Pota progress:", "--artifact"]);
   }
 });

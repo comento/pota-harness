@@ -69,7 +69,8 @@ The decision line is required; the note is optional. When nothing qualifies, do 
 
 The user may have no DAG panel, so the chat is where they see the work.
 
-- When a task starts and when it completes, tell the user in one or two lines: which task, where it sits in the roadmap (`k/n`), what it finished, and what comes next. `goal task` and `goal finish` print a `Pota progress:` line at each transition; relay it in the user's language instead of keeping it to yourself. Marking a task completed without telling the user what was completed is an unreported completion.
+- The report carries the roadmap, what finished, the evidence for it (the verification command and its result), and what comes next. `goal task` and `goal finish` print a `Pota progress:` block with exactly those parts; relay it in the user's language instead of keeping it to yourself. Marking a task completed without telling the user what was completed is an unreported completion.
+- When the evidence is something to look at (a screenshot, a rendered page, a generated image), record the file with `goal verify --artifact "<path|path>"`; the block lists it under `Evidence files:`, and the report attaches the image itself rather than only naming its path.
 - A task that built or changed something the user can see (a screen, a component, a page, a CLI output format) shows it when the task completes, before the next task starts: a screenshot or preview sent to the user, or the exact way to open it. Do not build on a UI the user has not seen.
 - When later tasks build on that UI, plan the first of them with `"approvalGate": true` so the work waits for the user's look; with nothing built on it, show it and continue.
 - A worker reports to the orchestrator; the orchestrator relays to the user.
