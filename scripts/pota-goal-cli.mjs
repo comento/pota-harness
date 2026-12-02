@@ -228,6 +228,7 @@ export async function runGoalCli(args, {
       kind: splitValues(options.kind),
       scope: options.scope,
       watchPaths: splitValues(options.watch),
+      artifacts: splitValues(options.artifact),
       argv: passthrough,
       timeoutMs: options["timeout-ms"] === undefined
         ? 600_000
@@ -249,6 +250,7 @@ export async function runGoalCli(args, {
       root,
       onTerminal,
       watchPaths: splitValues(options.watch),
+      artifacts: splitValues(options.artifact),
       argv: passthrough,
       timeoutMs: options["timeout-ms"] === undefined
         ? 600_000
@@ -376,8 +378,8 @@ function allowedOptions(command) {
     claim: ["session"],
     assign: ["task", "agent", "effort", "effort-source", "route", "allow-inherited-effort", "kind", "model", "model-source", "allow-no-design-model", "effective-model", "host"],
     receipt: ["task", "kind", "scope", "command", "exitCode", "exit-code", "exit", "timestamp", "goalId", "goal-id", "plan"],
-    verify: ["task", "kind", "scope", "watch", "timeout-ms"],
-    finish: ["watch", "timeout-ms", "allow-inherited-effort", "allow-main-model", "allow-no-request-brief"],
+    verify: ["task", "kind", "scope", "watch", "artifact", "timeout-ms"],
+    finish: ["watch", "artifact", "timeout-ms", "allow-inherited-effort", "allow-main-model", "allow-no-request-brief"],
     stats: ["history", "limit"],
     ready: [],
     pause: [],
@@ -448,33 +450,104 @@ function taskStatusFromAction(value) {
   }[value] ?? null;
 }
 
-// Progress lines make each task transition visible to the user even without the DAG panel.
+// Progress blocks make each task transition visible to the user even without the DAG panel: roadmap, what finished,
+// its evidence (with attached files), and what comes next. The agent relays the block, so it carries the instruction too.
+const PROGRESS_BLOCK_LIMIT = 1200;
+
+function cleanText(value) {
+  return String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
+}
+
+function clipText(text, max) {
+  return text.length <= max ? text : `${text.slice(0, max - 1)}…`;
+}
+
 function progressTitle(value) {
-  const text = String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").replace(/\s+/g, " ").trim();
-  return text.length <= 40 ? text : `${text.slice(0, 39)}…`;
+  return clipText(cleanText(value), 40);
 }
 
 function doneCount(state) {
   return state.tasks.filter((task) => task.status === "completed").length;
 }
 
-// A very long task id must not push the line past the 320-character bound.
-function boundedLine(line) {
-  return line.length <= 320 ? line : `${line.slice(0, 319)}…`;
+function roadmapLine(state, focusId, nextId) {
+  const tasks = state.tasks;
+  const mark = (task) => ({ completed: "✓", active: "▶", blocked: "!" }[task.status] ?? "·");
+  const label = (task) => `${mark(task)} ${clipText(cleanText(task.title), 24)}`;
+  if (tasks.length <= 9) return `Roadmap: ${tasks.map(label).join(" → ")}`;
+  const keep = new Set(tasks.flatMap((task, index) => (
+    task.status === "active" || task.id === focusId || task.id === nextId ? [index] : []
+  )));
+  let lead = 0;
+  while (lead < tasks.length && tasks[lead].status === "completed" && !keep.has(lead)) lead += 1;
+  let tail = tasks.length;
+  while (tail > lead && tasks[tail - 1].status === "pending" && !keep.has(tail - 1)) tail -= 1;
+  const parts = [];
+  if (lead > 0) parts.push(`✓ ×${lead}`);
+  parts.push(...tasks.slice(lead, tail).map(label));
+  if (tail < tasks.length) parts.push(`· +${tasks.length - tail}`);
+  return `Roadmap: ${parts.join(" → ")}`;
 }
 
-function taskProgressLine(state, taskId) {
+// Tool receipts store the command with every argument quoted; the argv reads the way it was typed.
+function evidenceCommand(receipt) {
+  return Array.isArray(receipt.argv) && receipt.argv.length > 0 ? receipt.argv.join(" ") : receipt.command;
+}
+
+function evidenceLines(receipts) {
+  const latest = new Map();
+  for (const receipt of receipts) latest.set(receipt.kind, receipt);
+  const evidence = latest.size === 0
+    ? "Evidence: none recorded"
+    : `Evidence: ${[...latest.values()].map((receipt) => `${cleanText(receipt.kind)} exit ${receipt.exitCode} — ${clipText(cleanText(evidenceCommand(receipt)), 80)}`).join("; ")}`;
+  const files = [...new Set(receipts.flatMap((receipt) => (Array.isArray(receipt.artifacts) ? receipt.artifacts : [])).map(cleanText))].filter(Boolean);
+  return files.length === 0 ? [evidence] : [evidence, `Evidence files: ${files.join("; ")}`];
+}
+
+// Evidence lines are clipped first when the block is too long; the closing instruction is never cut.
+function assembleBlock(head, evidence, tail, instruction) {
+  let lines = [...head, ...evidence, ...tail, instruction];
+  let excess = lines.join("\n").length - PROGRESS_BLOCK_LIMIT;
+  if (excess > 0) {
+    const clipped = [...evidence];
+    for (let index = clipped.length - 1; index >= 0 && excess > 0; index -= 1) {
+      const target = Math.max(clipped[index].length - excess, 24);
+      excess -= clipped[index].length - target;
+      clipped[index] = clipText(clipped[index], target);
+    }
+    lines = [...head, ...clipped, ...tail, instruction];
+  }
+  return lines.join("\n");
+}
+
+export function taskProgressLine(state, taskId) {
   const task = state.tasks.find((item) => item.id === taskId);
   if (!task || (task.status !== "active" && task.status !== "completed")) return "";
-  const head = `Pota progress: ${doneCount(state)}/${state.tasks.length} done.`;
+  const head = `Pota progress: ${doneCount(state)}/${state.tasks.length} done`;
   const label = `${task.id} (${progressTitle(task.title)})`;
-  if (task.status === "active") return boundedLine(`${head} Started ${label}. Tell the user in one line where the work stands.`);
+  if (task.status === "active") {
+    return assembleBlock([head, roadmapLine(state, task.id), `Started: ${label}`], [], [], "Tell the user in one line where the work stands.");
+  }
   const next = state.tasks.find((item) => item.status === "active" && item.id !== task.id)
     ?? currentTask({ ...state, tasks: state.tasks.filter((item) => item.status !== "completed") });
-  const nextLabel = next && next.status !== "completed" ? `${next.id} (${progressTitle(next.title)})` : "none";
-  return boundedLine(`${head} Completed ${label}. Next: ${nextLabel}. Tell the user now what this task finished and what comes next; if it built or changed UI, show it before starting the next task.`);
+  const nextTask = next && next.status !== "completed" ? next : null;
+  const nextLabel = nextTask ? `${nextTask.id} (${progressTitle(nextTask.title)})` : "none";
+  const receipts = (state.receipts ?? []).filter((receipt) => receipt.scope === "task" && receipt.taskId === task.id);
+  return assembleBlock(
+    [head, roadmapLine(state, task.id, nextTask?.id), `Done: ${label}`],
+    evidenceLines(receipts),
+    [`Next: ${nextLabel}`],
+    "Show the user this roadmap, what finished, its evidence, and what is next, in their language. Attach image evidence files to the message itself instead of only naming the path. If this task built or changed UI, show it before starting the next task.",
+  );
 }
 
-function finishProgressLine(state) {
-  return boundedLine(`Pota progress: ${state.tasks.length}/${state.tasks.length} done. Goal completed: ${progressTitle(state.goal.title)}. Tell the user what was delivered and show the evidence, including any UI that was built.`);
+export function finishProgressLine(state) {
+  const total = state.tasks.length;
+  const receipts = (state.receipts ?? []).filter((receipt) => receipt.scope === "goal");
+  return assembleBlock(
+    [`Pota progress: ${total}/${total} done`, roadmapLine(state, state.tasks.at(-1)?.id), `Goal completed: ${progressTitle(state.goal.title)}`],
+    evidenceLines(receipts),
+    [],
+    "Show the user this roadmap, what was delivered, and its evidence, in their language. Attach image evidence files to the message itself, including any UI that was built.",
+  );
 }

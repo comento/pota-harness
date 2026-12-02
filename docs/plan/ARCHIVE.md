@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [호스트 플러그인 설치 전환, Pota 2.0.0 릴리스](plugin-native-install.md): npm 설치 프로그램을 없애고 저장소 루트를 Claude Code·Codex·Antigravity CLI 플러그인으로 배포했으며 `main` 병합과 태그 `v2.0.0`으로 릴리스했습니다.
 - [Pota 1.5.0 안내 릴리스 인계](handoff-notice-1x.md): 플러그인 설치를 안내하는 마지막 npm 버전 1.5.0을 `release/1.x`에서 게시하고 패키지를 deprecate했습니다.
 - [요청 계약과 스티어링 기록, Pota 1.4.0 릴리스](request-brief-steering.md): 요청 계약 게이트·스티어링 기록·`pota plan steering`을 넣고 npm `latest` 1.4.0으로 게시했습니다.
 - [`--tasks` 쉼표 목록 거부와 Pota 1.3.2 릴리스](release-1.3.2.md): 쉼표 목록·깨진 JSON을 오류로 거부하고 mod manifest 버전을 맞춰 npm `latest` 1.3.2로 게시했습니다.

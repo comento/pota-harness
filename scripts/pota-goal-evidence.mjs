@@ -1,6 +1,6 @@
 import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
-import { lstatSync, readFileSync, readlinkSync, readdirSync } from "node:fs";
+import { lstatSync, readFileSync, readlinkSync, readdirSync, statSync } from "node:fs";
 import { join, relative, resolve, sep } from "node:path";
 
 export function normalizeVerificationArgv(argv) {
@@ -25,6 +25,23 @@ export function normalizeWatchPaths(root, watchPaths) {
     const normalizedPath = relativePath === "" ? "." : relativePath.split(sep).join("/");
     if (isInternalStatePath(normalizedPath)) throw new Error(`watch path cannot target internal Pota or Git state: ${source}`);
     return normalizedPath;
+  }))];
+}
+
+// Artifact files (screenshots, rendered pages) are only named in the receipt; their contents are never read or fingerprinted.
+export function normalizeArtifacts(root, artifacts) {
+  if (artifacts === undefined) return [];
+  if (!Array.isArray(artifacts)) throw new Error("artifacts must be an array");
+  if (artifacts.length > 8) throw new Error("--artifact accepts at most 8 files");
+  const workspaceRoot = resolve(root);
+  return [...new Set(artifacts.map((item, index) => {
+    const source = requiredText(item, `artifacts[${index}]`);
+    if (source.length > 512) throw new Error(`artifact path is longer than 512 characters: artifacts[${index}]`);
+    const absolutePath = resolve(workspaceRoot, source);
+    let isFile = false;
+    try { isFile = statSync(absolutePath).isFile(); } catch { isFile = false; }
+    if (!isFile) throw new Error(`artifact is not an existing regular file: ${source}`);
+    return absolutePath;
   }))];
 }
 

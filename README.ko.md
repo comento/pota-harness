@@ -246,7 +246,7 @@ Pota는 데이터를 `POTA_HOME`(기본 `~/.pota`) 아래에 두고, 모든 호�
 - 메모리 경로: `docs/memory` 노트는 `Summary:` 줄 아래에 `Paths: <쉼표로 나눈 저장소 상대 경로 접두사 또는 glob>`을 둘 수 있습니다(최대 8개, `*`는 경로 한 구간, `**`는 여러 구간). 편집이 성공한 뒤 PostToolUse hook이 편집한 파일과 경로가 맞는 노트를 한 번에 최대 3개까지, 세션·노트당 한 번 알리고 나머지는 다음 편집에서 알립니다. `pota memory check`는 잘못된 항목을 `paths-invalid`로 보고합니다.
 - Heavy 계획 리뷰: Heavy Path에서는 `heavy-design` task도 `planReview` 증거가 필요합니다. 더 강한 tier의 별도 읽기 전용 리뷰어가 기본적으로 승인하고, 저장소 파일로 확인한 blocker가 있을 때만 반려하며, 재검토는 한 번이고 그 뒤에는 blocker로 기록합니다.
 - 승격과 학습: 자기 tier로 끝낼 수 없는 worker는 final report를 `ESCALATE: <reason>`으로 시작하고, orchestrator가 한 tier 위로 다시 dispatch합니다(모델 상한에서 멈춤). worker는 보고를 `LEARNINGS:`로 마치고, orchestrator가 이를 계획의 `## Learnings`에 덧붙여 뒤 task에 전달하며 메모리 승격 결정에 씁니다.
-- 진행 보고: task가 시작되고 끝날 때마다 `Pota progress:` 줄(완료한 task 수, 현재·다음 task)이 출력되고 agent가 이를 사용자에게 전달하므로 DAG 패널 없이도 작업을 볼 수 있습니다. UI를 만들거나 바꾼 task는 다음 task를 시작하기 전에 그 결과를 보여 주고, 요청에 있던 항목을 빼야 하면 작업을 시작하기 전에 알립니다. 소유 세션이 없는 goal은 관련 없는 세션의 중단을 한 번만 막습니다.
+- 진행 보고: task가 시작되고 끝날 때마다 `Pota progress:` 블록(로드맵, 끝난 일과 그 증거, 다음 task)이 출력되고 agent가 이를 사용자에게 전달하므로 DAG 패널 없이도 작업을 볼 수 있습니다. 증거가 이미지면 `goal verify --artifact`로 기록하고 agent가 그 이미지를 메시지에 첨부합니다. UI를 만들거나 바꾼 task는 다음 task를 시작하기 전에 그 결과를 보여 주고, 요청에 있던 항목을 빼야 하면 작업을 시작하기 전에 알립니다. 소유 세션이 없는 goal은 관련 없는 세션의 중단을 한 번만 막습니다.
 
 ## DAG Panel
 
