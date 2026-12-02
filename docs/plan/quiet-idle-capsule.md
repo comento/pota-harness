@@ -120,8 +120,16 @@ user 범위로 설치한 Pota가 프롬프트마다 한 줄만 싣고, 전체 �
 
 ## Evidence
 
+- `capsule`: `node --test test/index-context.test.mjs test/token-efficiency.test.mjs test/goal-state.test.mjs test/antigravity-hooks.test.mjs` 94 pass, surface 묶음 통과.
+- `skill-text`: `skills/pota-plan/SKILL.md` 8993바이트(예산 9000), 고정 테스트 "existing plan and memory layouts are followed, and a noticed anomaly is checked now" 통과.
+- `docs-version`: `npm run check` 624 pass, 0 fail.
+- `measure`: 위 Measurement 절.
+- `deliver`: comento/pota-harness#64(`dev`, 병합 `d9fde19`), comento/pota-harness#65(`main`, 병합 `79b0598`), 두 PR 모두 `check` 6개 환경과 `host-validate` 통과. 태그 `v2.11.0` → `79b0598`. `main` 병합 커밋을 `dev`에 fast-forward. 이 컴퓨터: Claude Code `pota@pota-harness` 2.11.0(user), Antigravity `pota` 2.11.0, Codex에는 설치본 없음. `pota doctor` 버전 표면 2.11.0, 설치본의 idle `UserPromptSubmit` 출력이 한 줄임을 확인.
+- Final review: `goal finish -- npm run check` exit 0.
+- Memory promotion: `docs/memory/hook-context.md`, `docs/memory/policy-surfaces.md`.
+
 ## Status
 
 - [x] Planned
-- [ ] Implemented
-- [ ] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
+- [x] Implemented
+- [x] Goal completed (릴리스 증거는 `deliver` task의 `endState`와 dev·main PR에 있다)

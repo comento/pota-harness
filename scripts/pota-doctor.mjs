@@ -3,6 +3,7 @@ import { accessSync, constants as fsConstants, lstatSync, readFileSync, readdirS
 import { dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectLegacyManifest, legacyDirectories, readMigrationReports } from "./pota-legacy-migration.mjs";
+import { findCommentCheckHook } from "./pota-comment-hook-detect.mjs";
 import { potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 
 // Read-only diagnostics of this plugin copy and the shared POTA_HOME. Versions of other hosts' copies are never
@@ -36,7 +37,7 @@ if (isCliEntry()) {
   }
 }
 
-export async function runDoctor({ env = process.env, pluginRoot = resolvePluginRoot(import.meta.url), nodeVersion = process.version } = {}) {
+export async function runDoctor({ env = process.env, pluginRoot = resolvePluginRoot(import.meta.url), nodeVersion = process.version, cwd = process.cwd() } = {}) {
   const checks = [];
   const home = potaHome(env);
   const versionRead = readJson(join(pluginRoot, "package.json"));
@@ -86,7 +87,7 @@ export async function runDoctor({ env = process.env, pluginRoot = resolvePluginR
     legacyInstall: { ...legacy, leftoverDirectories: leftovers },
     migration: reports,
     pluginAutoUpdate: pluginAutoUpdateStatus(env, home),
-    commentChecker: commentCheckerStatus(env, home),
+    commentChecker: commentCheckerStatus(env, home, cwd),
   };
 }
 
@@ -148,7 +149,11 @@ export function pluginAutoUpdateStatus(env = process.env, home = potaHome(env)) 
     const version = typeof state.value.currentVersion === "string" ? cleanInline(state.value.currentVersion, 32) : "";
     const lastError = typeof state.value.lastError === "string" ? cleanInline(state.value.lastError, 120) : "";
     if (status === "failed" && lastError) summaries.push(`${host} failed (${lastError})`);
-    else summaries.push(version ? `${host} ${status} ${version}` : `${host} ${status}`);
+    else {
+      const checked = typeof state.value.lastCheckedAt === "string" && /^\d{4}-\d{2}-\d{2}T/.test(state.value.lastCheckedAt)
+        ? ` as of ${state.value.lastCheckedAt.slice(0, 10)}` : "";
+      summaries.push(version ? `${host} ${status} ${version}${checked}` : `${host} ${status}${checked}`);
+    }
   }
   return summaries.length > 0 ? summaries.join(", ") : "enabled (no checks recorded yet)";
 }
@@ -157,12 +162,16 @@ function cleanInline(value, limit) {
   return value.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").trim().slice(0, limit);
 }
 
-// The same on/off rule and file layout as the comment-checker module, read without importing it.
-function commentCheckerStatus(env, home) {
-  const raw = env.POTA_COMMENT_CHECKER;
-  if (typeof raw === "string" && OFF_VALUES.has(raw.trim().toLowerCase())) return "disabled";
+// The same on/off rule and file layout as the comment-checker module, read without importing it; the hook detection
+// is the shared dependency-free module.
+function commentCheckerStatus(env, home, cwd) {
+  const raw = typeof env.POTA_COMMENT_CHECKER === "string" ? env.POTA_COMMENT_CHECKER.trim().toLowerCase() : "";
+  if (OFF_VALUES.has(raw)) return "disabled";
   const config = readJson(join(home, "config.json"));
   if (config.status === "ok" && config.value?.commentChecker === false) return "disabled";
+  const always = raw === "always" || (config.status === "ok" && config.value?.commentChecker === "always");
+  const other = always ? null : findCommentCheckHook({ env, cwd });
+  if (other) return `deferred (another comment check hook in ${other})`;
   const root = join(home, "tools", "comment-checker");
   let entries = [];
   try { entries = readdirSync(root); } catch { entries = []; }
@@ -172,7 +181,7 @@ function commentCheckerStatus(env, home) {
   const lastError = readJson(join(root, "state.json")).value?.lastError;
   return typeof lastError === "string" && lastError.length > 0
     ? `not downloaded (last attempt failed: ${lastError})`
-    : "not downloaded yet (fetched in the background at the next session start)";
+    : "not downloaded yet (fetched in the background at the first checked edit)";
 }
 
 function writableDirectory(path) {

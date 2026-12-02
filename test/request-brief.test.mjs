@@ -17,6 +17,8 @@ import {
   startGoal,
   transitionGoal,
 } from "../scripts/pota-goal.mjs";
+import { memoryPromotionStatus } from "../scripts/pota-goal-history.mjs";
+import { requestBriefGateError } from "../scripts/pota-goal-steering.mjs";
 
 const PLAN_ID = "docs/plan/brief.md";
 const STEER_USAGE_HINT = /S1/;
@@ -162,6 +164,32 @@ test("a plan id that is not a regular file skips every gate and keeps state and 
     assert.deepEqual(JSON.parse(replanned.stdout).tasks.map((item) => item.id), ["triage-plan", "more"]);
     const steered = await cli(root, ["steer", "--kind", "correction", "--reason", "r"]);
     assert.equal(JSON.parse(steered.stdout).seq, 1);
+  });
+});
+
+test("a plan file in the repository's own layout skips the gates unless it carries a Request Brief section", async () => {
+  await withTempRoot(async (root) => {
+    const foreign = "docs/tasks/2026-12-shipping.md";
+    await mkdir(join(root, "docs", "tasks"), { recursive: true });
+    await writeFile(join(root, foreign), "# 배송비 작업 지시서\n\n## 할 일\n\n- 무료배송 기준 변경\n");
+    await startGoal({
+      root, goal: "g", planId: foreign, evidencePolicy: "declared",
+      tasks: [{ id: "triage-plan", title: "t", requiredEvidence: ["planArtifact", "triageDecision"] }],
+    });
+    await recordTriage(root);
+    assert.equal((await cli(root, ["task", "--task", "triage-plan", "--status", "completed"])).stderr, "");
+    const replanned = await cli(root, ["replan", "--tasks", '[{"id":"more","title":"More"}]']);
+    assert.deepEqual(JSON.parse(replanned.stdout).tasks.map((item) => item.id), ["triage-plan", "more"]);
+    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "correction", "--reason", "r"])).stdout).seq, 1);
+    assert.equal(memoryPromotionStatus(root, foreign), "unknown");
+
+    // The same file with the section is a Pota plan again, wherever it lives; docs/plan files always are.
+    await writeFile(join(root, foreign), "# Plan\n\n## Request Brief\n\n- Original request:\n");
+    assert.match(requestBriefGateError(root, foreign, "triage-plan"), /requires a filled "## Request Brief"/);
+    assert.equal(memoryPromotionStatus(root, foreign), "missing");
+    await writePlan(root, "# Plan without the section\n");
+    assert.match(requestBriefGateError(root, PLAN_ID, "triage-plan"), /requires a filled "## Request Brief"/);
+    assert.equal(memoryPromotionStatus(root, PLAN_ID), "missing");
   });
 });
 

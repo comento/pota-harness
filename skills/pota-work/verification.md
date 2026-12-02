@@ -58,12 +58,19 @@ The decision line is required; the note is optional. When nothing qualifies, do 
 - Answer feasibility questions with a bounded experiment or measurement instead of an unverified "not possible". Stop and ask only when the experiment would bypass a security policy or mutate external state without approval.
 - After fixing a defect, search the repository for other implementations of the same rule or pattern. Fix the ones that break the same rule in the same change, also when the report names only one of them; outside the assigned write scope, record them as follow-up instead. Reporting a found violation without fixing or recording it is not a completed sweep.
 - When data decides a question (logs, records, a pattern across many files, a reproduction), write and run a short throwaway script rather than read by hand or guess, and quote its output as the evidence. Keep the script out of the repository unless the task asks for a tool or the same query will be needed again; then build it as a small tool where the project keeps tools and report it. Where project instructions restrict a data source to a named tool, use that tool instead of bypassing the restriction; when the tool is missing, build it unless project instructions forbid creating tools, and otherwise report the blocker.
+- A path you can reproduce is not the reported cause until evidence from the report (the affected records, a log line, the actual input) ties the case to that path. Without that tie, do not ship a fix for the path you found as the fix for the report: change nothing, name the path as a candidate, and say which evidence would decide.
 
 ## Anomalies Found While Working
 
 - An anomaly you notice while working is part of the task: an unexpected count, a failed or skipped item, output that contradicts what you just did or reported, a warning you cannot explain. When the tools you have can check it, check it before the next step or the end of the turn and report what the check showed.
 - Report it as unverified only when no means to check exists, or the check needs the user's decision, a credential, or a destructive action. Say which, and what would settle it.
 - Never defer a check you can run now ("I did not verify", "worth checking later"), and never ask whether to run it. A report that names an anomaly without its check or that reason is not a finished report.
+- In a repeated run (batches, pages, rows, files), an item whose output differs from the rest is an anomaly even when the command exits 0: a skipped or replaced item, a null where the others have values, a count that does not add up. Read that item's source before the next step and name the item (its id, row, or file) and the cause in the report. "Please check this row before deploying" hands your check to the user; it is not a report.
+
+## Work Without a Test Command
+
+- Data moved or converted, documents edited, and files reorganized have no test to run, so confirm the result against its source before reporting: compare counts and totals on both sides, compare a sample of items field by field (first, last, and any item that looked different), and reread the changed text where the request named it.
+- Record that comparison as the evidence (the two numbers, the items compared). A mismatch is an anomaly: handle it under the section above before reporting.
 
 ## Waiting on External State
 
@@ -85,6 +92,7 @@ The user may have no DAG panel, so the chat is where they see the work.
 
 - The plan's `End state` decides where the work ends. With a `deliver` task, complete it only after `endState` evidence that reads the outside state (merged commit, tag, deployed or installed version), then `goal finish` with the same reading. Go no further than the stated end state.
 - Before completing the last task, walk the plan's `Implicit requirements`: every companion artifact listed there (API documentation, changelog, PR body, memory notes) is updated or reported as not done with the reason.
+- Before the final report, finish what is left. Run every check the data you already hold allows (aggregate the runs you made, reread the files you changed). Work the request still needs and your tools can do is not a follow-up: do it now, including a measurement you would otherwise report as "not measured" and a second approach when the first showed nothing. Name as remaining only what needs the user's decision (a release, a choice between directions) or access you lack, and say which. Listing doable work and asking "shall I continue?" makes the user ask twice.
 - Show the evidence, not only the verdict. When the change is visible to the user (a screen, an API response, a sent message, a generated file), the final report carries the evidence itself: the screenshot or file sent to the user, the quoted command output, or the URL to open. When the user asked to check before anything goes out, stop at a state they can open (a local server, a draft) and give them how to reach it.
 
 ## Two Verification Gates

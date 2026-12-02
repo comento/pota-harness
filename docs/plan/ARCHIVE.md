@@ -2,6 +2,11 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [DAG 패널에서 막힌 task 재시도, Pota 2.5.0 릴리스](dag-retry-blocked-task.md): `goal retry`, `pota_dag_action` `retry_task`, 패널 재시도 버튼.
+- [OmO 비교에서 고른 게이트·기록 추가, Pota 2.4.0 릴리스](omo-inspired-gates.md): 완료 주장 대조, 메모리 `Paths:` 알림, Heavy `planReview`, `ESCALATE:`·Learnings, Antigravity·Codex 역할 정의.
+- [ChatGPT Desktop·Codex Pota DAG MCP App, Pota 2.3.0 릴리스](chatgpt-codex-dag-panel.md): 3호스트 DAG 4탭·인스펙터·승인 게이트·`dag` 스킬, `2.3.0` 배포.
+- [Pota 2.2.2 릴리스](release-2.2.2.md): Claude `icon`·`author`, Antigravity `open_pota_dag` 자동 호출·MCP 자동 복구, `2.2.2` 배포.
+- [Antigravity 모델 분류·라우팅 확장 및 `goal finish` effort 우회](antigravity-model-routing.md): Antigravity 실모델 4-tier 분류·설계 게이트, 선택적 `swarm` 지침, `goal finish --allow-inherited-effort`를 추가했습니다.
 - [Antigravity Pota DAG 사이드바/보조 패널 (MCP App)](antigravity-dag-panel.md): `mcp_config.json`, zero-dep MCP App 서버·HTML UI(`aux_pane`/`global`), 워크스페이스 레지스트리, 완료 서브에이전트 유휴 정책 추가.
 
 - [DAG 창에서 실행 중인 task 열기, Pota 2.1.0 릴리스](dag-open-running-task.md): Claude Code DAG 창의 실행 중 카드를 누르면 에이전트 대화가 열리며 `main` 병합과 태그 `v2.1.0`으로 릴리스했습니다.

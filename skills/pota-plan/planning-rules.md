@@ -8,6 +8,12 @@ Do not treat planning as optional for implementation that is more than a Quick P
 
 Plan from the whole work down. First understand the full requested outcome and affected surfaces, then classify the work into small executable tasks. If one task is still too broad to verify cleanly, split it into sub-tasks.
 
+## Existing Plan and Memory Layouts
+
+- When project instructions (`CLAUDE.md`, `AGENTS.md`, or their imports) say where plans, task documents, or memory live, write the plan in that place and form, and keep records the way that layout does. Do not run `init` or create `PLAN.md`, `MEMORY.md`, `docs/plan`, or `docs/memory` there.
+- Pass that file to `goal start --plan "<its repository path>"`. A plan outside `docs/plan/` is gated (Request Brief, steering log, memory promotion reminder) only when it has a `## Request Brief` section; without one, state the request, end state, and assumptions in the plan's own form and show them to the user.
+- Task roadmap, evidence, and `goal verify` work the same with any plan path.
+
 ## Reuse Before Planning
 
 Reuse recorded knowledge before exploring from scratch. Do not read every note or plan; pick by the index lines.

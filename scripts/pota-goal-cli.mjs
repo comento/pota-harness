@@ -548,6 +548,6 @@ export function finishProgressLine(state) {
     [`Pota progress: ${total}/${total} done`, roadmapLine(state, state.tasks.at(-1)?.id), `Goal completed: ${progressTitle(state.goal.title)}`],
     evidenceLines(receipts),
     [],
-    "Show the user this roadmap, what was delivered, and its evidence, in their language. Attach image evidence files to the message itself, including any UI that was built.",
+    "Show the user this roadmap, what was delivered, and its evidence, in their language. Attach image evidence files to the message itself, including any UI that was built. If the result leaves work the request still needs and your tools can do, do it before that report instead of listing it.",
   );
 }

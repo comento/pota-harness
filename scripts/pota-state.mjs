@@ -7,7 +7,7 @@ import {
   appendNotice, contextResult, foreignSessionContextResult, mainModelLine, mainModelNotice, modelCeilingInvalidNotice,
   modelCeilingLine, prependContext,
 } from "./pota-state-context.mjs";
-import { continuationReason, detectCompletionClaim, stopAllowedMessage, stopHookOutput } from "./pota-state-hook.mjs";
+import { continuationReason, detectCompletionClaim, detectUnverifiedLeftover, stopAllowedMessage, stopHookOutput } from "./pota-state-hook.mjs";
 import { initializeProject } from "./pota-state-init.mjs";
 import { evaluateStop, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
 import {
@@ -16,11 +16,11 @@ import {
 import { NO_MODEL_CEILING, resolveModelCeiling } from "./pota-model-ceiling.mjs";
 import { classifyModel, effectiveTier, isBelowTier } from "./pota-model-tier.mjs";
 import { hookIndexSnapshot, notesForPath } from "./pota-index.mjs";
-import { goalStateDirectory, potaHome, resolvePluginRoot, resolveRepoRoot } from "./pota-paths.mjs";
+import { discoverRepositoryRoot, goalStateDirectory, potaHome, resolvePluginRoot, resolveRepoRoot } from "./pota-paths.mjs";
 import { safeMkdir } from "./pota-safe-fs.mjs";
 import { recordActiveWorkspace } from "./pota-dag-workspaces.mjs";
 import { migrationNoticeLine, sessionStartMigration } from "./pota-legacy-migration.mjs";
-import { checkPostToolUse, extractCheckRequests, startFetchWhenNeeded } from "./pota-comment-checker.mjs";
+import { checkPostToolUse, extractCheckRequests } from "./pota-comment-checker.mjs";
 import { sessionStartPluginAutoUpdate, updateNoticeLine } from "./pota-plugin-auto-update.mjs";
 
 const recoverableGoalStatuses = new Set(["active", "paused", "blocked"]);
@@ -105,7 +105,7 @@ export async function runStateResult(event = "manual", {
         }).catch(() => {});
       }
     }
-    const context = await promptContextResult(event, { ko, resolvedRoot, payload });
+    const context = await promptContextResult(event, { ko, resolvedRoot, payload, discovered: !root });
     const ceilinged = event === "session-start" ? withModelCeiling(context, { ko, setting: modelCeiling }) : context;
     const result = await withObservedMainModel(ceilinged, {
       ko, event, resolvedRoot, payload, now: mainModel.now, env: mainModel.env,
@@ -113,7 +113,6 @@ export async function runStateResult(event = "manual", {
     });
     if (event !== "session-start") return result;
     const withNotice = withMigrationNotice(result, ko, { ...migration, host });
-    startFetchWhenNeeded(commentCheckerOptions(migration, commentChecker));
     return withPluginAutoUpdateNotice(withNotice, ko, pluginAutoUpdateOptions(migration, autoUpdate, host));
   }
 
@@ -154,10 +153,13 @@ export async function runStateResult(event = "manual", {
     const claim = gate.block && claimReceipt.enabled !== false && typeof payload?.last_assistant_message === "string"
       ? detectCompletionClaim(payload.last_assistant_message)
       : null;
-    const hookOutput = stopHookOutput(gate, payload, { progressed, claim });
+    const unverified = gate.block && claimReceipt.enabled !== false && typeof payload?.last_assistant_message === "string"
+      ? detectUnverifiedLeftover(payload.last_assistant_message)
+      : null;
+    const hookOutput = stopHookOutput(gate, payload, { progressed, claim, unverified });
     return {
       status: 0,
-      message: gate.block ? continuationReason(gate.reason, payload, { progressed, claim }) : stopAllowedMessage({ ko, state, event }),
+      message: gate.block ? continuationReason(gate.reason, payload, { progressed, claim, unverified }) : stopAllowedMessage({ ko, state, event }),
       hookOutput,
     };
   }
@@ -276,13 +278,18 @@ function pluginAutoUpdateOptions(migration, autoUpdate, host) {
   return options;
 }
 
-async function promptContextResult(event, { ko, resolvedRoot, payload }) {
+async function promptContextResult(event, { ko, resolvedRoot, payload, discovered = false }) {
   const reconciled = await reconcileWorktreeState({ root: resolvedRoot });
   const state = reconciled.state;
   const recoverable = recoverableGoalStatuses.has(state?.goal?.status);
   const index = await readHookIndex(resolvedRoot, event, recoverable);
   if (recoverable && !isGoalOwnedBySession(state, payload?.session_id)) {
     return foreignSessionContextResult({ ko, event, sessionId: payload?.session_id, root: resolvedRoot, index });
+  }
+  // Outside a repository (a home or scratch folder) an idle prompt carries nothing; SessionStart still gave the rules.
+  // A root the caller named is a repository by that choice; only a root found from the hook's cwd is looked up.
+  if (discovered && event === "user-prompt-submit" && !recoverable && discoverRepositoryRoot(resolvedRoot) === null) {
+    return { status: 0, message: "", hookOutput: {} };
   }
   const context = contextResult({ ko, state, event, index });
   // SessionStart (also after compaction) carries a literal CLI prefix so agents do not rebuild or store it in a
