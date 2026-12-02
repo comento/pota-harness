@@ -386,7 +386,7 @@ export function commentCheckerStatusLine(env = process.env, platform = process.p
   const lastError = readState(paths)?.lastError;
   return lastError
     ? `comment-checker: not downloaded (last attempt failed: ${lastError})`
-    : "comment-checker: not downloaded yet (fetched in the background at the next session start)";
+    : "comment-checker: not downloaded yet (fetched in the background at the first checked edit)";
 }
 
 async function download(fetchImpl, url) {

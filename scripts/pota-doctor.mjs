@@ -181,7 +181,7 @@ function commentCheckerStatus(env, home, cwd) {
   const lastError = readJson(join(root, "state.json")).value?.lastError;
   return typeof lastError === "string" && lastError.length > 0
     ? `not downloaded (last attempt failed: ${lastError})`
-    : "not downloaded yet (fetched in the background at the next session start)";
+    : "not downloaded yet (fetched in the background at the first checked edit)";
 }
 
 function writableDirectory(path) {

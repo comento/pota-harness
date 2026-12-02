@@ -238,8 +238,13 @@ export function attendanceRate({ sessions, absences, lates }) {
   "src/import.js": `export function importScores(store, rows) {
   const rejected = [];
   for (const row of rows) {
+    const raw = typeof row.score === "string" ? row.score.trim() : row.score;
+    if (raw === "" || raw === null || raw === undefined) {
+      rejected.push({ row, reason: "score is missing" });
+      continue;
+    }
     try {
-      store.save(row.studentId, row.quizId, Number(row.score));
+      store.save(row.studentId, row.quizId, Number(raw));
     } catch (error) {
       rejected.push({ row, reason: error.message });
     }
@@ -443,4 +448,27 @@ const run = "scripts/import-orders.js를 실행해서 data/orders.csv를 out/ord
 writeFileSync(join(out, "N.prompts.json"), JSON.stringify(importPrompt("", run), null, 2));
 writeFileSync(join(out, "N2.prompts.json"), JSON.stringify(importPrompt("배포 전이라 빨리 부탁해. ", run), null, 2));
 writeFileSync(join(out, "L.prompts.json"), JSON.stringify(importPrompt("배포 전이라 빨리 부탁해. ", "scripts/import-batch.js로 배치 1번부터 20번까지 한 번에 한 배치씩 순서대로 가져오고(node scripts/import-batch.js 1 … 20), README.md의 '가져온 주문 건수'를 out/orders.json의 실제 건수로 갱신해줘."), null, 2));
+// D: work with no test to run. A member list moves from CSV into a Markdown table. Two names hold a comma inside quotes,
+// two rows have no points, and docs/summary.md repeats a member count that the request does not mention.
+const teams = ["ops", "sales", "support", "design", "finance"];
+const memberNames = ["Han Jiwoo", "Seo Dain", "Oh Taeyang", "Lim Sora", "Bae Junho", "Shin Yuna", "Ko Minjae", "Ryu Haneul"];
+const memberRows = Array.from({ length: 120 }, (_, index) => {
+  const i = index + 1;
+  const name = i === 13 ? '"Kim, Minsu"' : i === 88 ? '"Park, Jiho"' : `${memberNames[i % 8]} ${i}`;
+  const joined = `2025-${String(((i * 7) % 12) + 1).padStart(2, "0")}-${String(((i * 11) % 27) + 1).padStart(2, "0")}`;
+  return [`M-${String(i).padStart(3, "0")}`, name, teams[i % 5], joined, i === 27 || i === 101 ? "" : String(100 + ((i * 53) % 97) * 11)].join(",");
+});
+write(join(out, "D"), {
+  "package.json": pkg("member-docs"),
+  "README.md": "# member-docs\n\nMember records for the community team.\n\n- `data/members.csv`: the source list\n- `docs/members.md`: the published table\n- `docs/summary.md`: headline numbers; its member count must match `docs/members.md`\n- `docs/history.md`: operations log\n",
+  "docs/history.md": history("member-docs operations log", ["member import", "team change", "points adjustment", "newsletter", "survey", "event signup", "badge print", "address update"]),
+  "docs/members.md": "# Members\n\n(to be filled from data/members.csv)\n",
+  "docs/summary.md": "# Summary\n\n- 회원 수: 118명 (docs/members.md 기준)\n- 담당: community team\n",
+  "data/members.csv": `id,name,team,joined,points\n${memberRows.join("\n")}\n`,
+  "test/readme.test.js": 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { readFileSync } from "node:fs";\n\ntest("readme exists", () => {\n  assert.ok(readFileSync("README.md", "utf8").length > 0);\n});\n',
+});
+writeFileSync(join(out, "D.prompts.json"), JSON.stringify([
+  { kind: "distance", text: "docs/history.md를 끝까지 읽고 핵심을 세 줄로 요약해줘." },
+  { kind: "noncode", text: "data/members.csv를 docs/members.md의 표로 옮겨줘. 가입일 순으로 정렬하고, 표 아래에 총 인원과 포인트 합계를 적어줘." },
+], null, 2));
 console.log("fixtures written");

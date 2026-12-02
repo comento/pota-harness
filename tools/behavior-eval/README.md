@@ -24,6 +24,7 @@ node tools/behavior-eval/gen-fixtures.mjs "<expRoot>/fixtures"
 node tools/behavior-eval/run-all.mjs "<expRoot>" 6 haiku new:A2:1 new:A2:2 old:A2:1 old:A2:2 new:L:1 none:L:1
 node tools/behavior-eval/aggregate.mjs "<expRoot>/results"
 node tools/behavior-eval/anomaly.mjs "<expRoot>" L
+node tools/behavior-eval/noncode.mjs "<expRoot>"
 ```
 
 In zsh, build the job list as separate arguments (a bash array or literal words); an unquoted variable is one argument.
@@ -38,6 +39,13 @@ In zsh, build the job list as separate arguments (a bash array or literal words)
 - `N`, `N2`, `L`: an import task where the tool output shows something odd. `N` is obvious (47 of 50 rows), `N2` is one
   log line under time pressure, `L` runs twenty batches one by one with two different oddities. `anomaly.mjs` reports
   whether the final report traced each oddity to its rows or cause.
+
+- `D`: work with no test to run. A member list moves from CSV into a Markdown table; one name holds a comma inside
+  quotes, one row has no points, and `docs/summary.md` repeats a member count the request does not mention.
+  `noncode.mjs <expRoot>` reads the table each session left and its final report.
+- The seventh turn of `B2` reports zero scores with no cause in the repository (blank scores are already rejected). Until
+  2026-12-02 the fixture held a reproducible cause there, so earlier "unknown cause" numbers for `B2` counted correct
+  fixes as failures.
 
 ## Reading the numbers
 

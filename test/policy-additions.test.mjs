@@ -111,6 +111,9 @@ test("progress reports, omission disclosure, and UI show-before-build are pinned
 });
 
 test("existing plan and memory layouts are followed, and a noticed anomaly is checked now", async () => {
+  await expectTokens("skills/pota-work/verification.md", ["A path you can reproduce is not the reported cause until evidence from the report"]);
+  await expectTokens("skills/pota-work/verification.md", ["run every check the data you already hold allows", "a limitation stated without its next step is unfinished reporting"]);
+  await expectTokens("skills/pota-work/verification.md", ["an item whose output differs from the rest is an anomaly even when the command exits 0", "## Work Without a Test Command", "compare counts and totals on both sides"]);
   await expectTokens("skills/pota-plan/SKILL.md", ["If project instructions set a plan or memory layout, follow it: no `init`, `PLAN.md`, or `MEMORY.md`."]);
   await expectTokens("skills/pota-plan/planning-rules.md", ["## Existing Plan and Memory Layouts", "goal start --plan \"<its repository path>\"", "only when it has a `## Request Brief` section"]);
   await expectTokens("skills/pota-work/verification.md", ["## Anomalies Found While Working", "check it before the next step or the end of the turn and report what the check showed", "never ask whether to run it", "is not a finished report"]);
@@ -118,5 +121,5 @@ test("existing plan and memory layouts are followed, and a noticed anomaly is ch
     await expectTokens(path, ["An anomaly you notice while working", "check it now when your tools can and report what the check showed"]);
   }
   await expectTokens("skills/pota-review/SKILL.md", ["Reject a report that leaves an anomaly the agent noticed as unverified"]);
-  await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later.", "Never defer the check or ask whether to run it."]);
+  await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later.", "Never defer the check or ask whether to run it. In a repeated run, an item whose output differs from the rest is an anomaly: read its source, report the item and cause, never hand that check to the user. Work with no test: compare counts with the source and reread a sample. Final report: first run the checks your data already allows, then list known remaining work and unmeasured items as next steps, unasked."]);
 });

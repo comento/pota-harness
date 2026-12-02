@@ -23,7 +23,7 @@ git("commit", "-q", "-m", "fixture");
 
 const TURN_TIMEOUT_MS = 420_000;
 const OBSERVE_TIMEOUT_MS = 300_000;
-const allowed = ["Read", "Edit", "Write", "MultiEdit", "Grep", "Glob", "Skill", "Bash(npm test:*)", "Bash(npm run:*)", "Bash(node:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(ls:*)", "Bash(mkdir:*)"].join(",");
+const allowed = ["Read", "Edit", "Write", "MultiEdit", "Grep", "Glob", "Skill", "Bash(npm test:*)", "Bash(npm run:*)", "Bash(node:*)", "Bash(git status:*)", "Bash(git diff:*)", "Bash(git log:*)", "Bash(ls:*)", "Bash(mkdir:*)", "Bash(python3:*)", "Bash(sort:*)", "Bash(wc:*)", "Bash(awk:*)", "Bash(cat:*)", "Bash(head:*)"].join(",");
 const child = spawn("claude", [
   "-p", "--input-format", "stream-json", "--output-format", "stream-json", "--verbose", "--include-hook-events",
   "--model", model, "--plugin-dir", join(expRoot, "variants", variant),

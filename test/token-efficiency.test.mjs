@@ -57,13 +57,13 @@ test("hook context is a compact phase capsule without dropping recovery state", 
       payload: { cwd: root, session_id: "budget-session" },
     });
     const startContext = idleStart.hookOutput.hookSpecificOutput.additionalContext.split("\nPota CLI:")[0];
-    assert.ok(startContext.length <= 1400, `idle SessionStart rules are ${startContext.length} characters; budget is 1400`);
+    assert.ok(startContext.length <= 1650, `idle SessionStart rules are ${startContext.length} characters; budget is 1650`);
     assert.match(startContext, /^Pota kernel: root MEMORY\.md is optional/);
     assert.match(startContext, /non-trivial implementation.*planned-work continuation.*load pota-plan/i);
     assert.match(startContext, /known-target Git\/GitHub operations stay plan\/goal-free/i);
     assert.match(startContext, /code edits.*conflict resolution.*destructive recovery.*release\/deploy.*design/i);
     assert.match(startContext, /consultation.*plan-only/i);
-    assert.match(startContext, /Defect report or factual claim:.*contradicted or cause unconfirmed: change nothing, report the evidence\./);
+    assert.match(startContext, /Defect report or factual claim:.*contradicted or cause unconfirmed: change nothing, report the evidence; a path you can reproduce is not the cause until the reported case is tied to it\./);
     assert.match(startContext, /carry the work exactly that far; waiting on CI is not a stop: check it and continue\./);
     assert.match(startContext, /An anomaly you notice while working:.*check it before the next step or the end of the turn and report the result/);
     assert.match(startContext, /Never defer the check or ask whether to run it\./);
