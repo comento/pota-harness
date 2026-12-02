@@ -39,7 +39,7 @@ node "<pluginRoot>/scripts/pota.mjs" goal stats --root "<repoRoot>"
 
 Read a reference only when the selected path or situation requires it (Quick and Light Path never need `heavy-path.md`):
 
-- `pota://skills/pota-work/verification.md`: timeouts, watch sets, freshness, defect investigation, waiting on CI, end state and closing, dry-run.
+- `pota://skills/pota-work/verification.md`: timeouts, watch sets, freshness, defect investigation, waiting on CI, end state and closing, progress reports, dry-run.
 - `pota://skills/pota-work/delegation.md`: subagent lifecycle, parallel tasks, builder prompt, reasoning effort.
 - `pota://skills/pota-work/heavy-path.md`: Heavy gates and route changes; read only on a Heavy route or signal.
 - `pota://skills/pota-work/recovery.md`: failed gates, blocked/paused goals, ownership conflicts, user steering.
@@ -52,7 +52,7 @@ Read a reference only when the selected path or situation requires it (Quick and
 4. Use the test contract first: spend reasoning on requirements, invariants, boundaries, and failure modes, write focused tests, confirm the intended failure, then give the `worker` only the contract, failing evidence, file scope, and constraints; require the minimum implementation.
 5. Before mutating external state, run the recorded dry-run or check (or record its absence).
 6. Run both gates through `goal verify -- ...` (module acceptance, surface integration). Treat the tool exit code as authoritative; keep successes short; expand only the failing test.
-7. Complete the task only with fresh required evidence, then continue. For the last task, run one goal-level final check through `goal finish -- ...`.
+7. Complete the task only with fresh required evidence, tell the user what it finished, then continue. For the last task, run one goal-level final check through `goal finish -- ...`.
 8. Record evidence and the memory promotion decision (`verification.md`) in the plan and state before updating `PLAN.md`. Workers report only their assigned task.
 
 ## Evidence Rules
