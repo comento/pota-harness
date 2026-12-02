@@ -67,7 +67,7 @@ export async function runGoalCli(args, {
   let ceilingSetting = null;
   const modelCeiling = () => {
     if (ceilingSetting === null) {
-      ceilingSetting = resolveModelCeiling({ env });
+      ceilingSetting = resolveModelCeiling({ env, purpose: "gate" });
       if (ceilingSetting.invalid) stderr(invalidModelCeilingWarning(ceilingSetting.invalid));
     }
     return ceilingSetting.ceiling;

@@ -37,6 +37,19 @@
         ]
       }
     ],
+    "PostToolUseFailure": [
+      {
+        "matcher": "^(Agent|Task)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/pota-state.mjs\" post-tool-use-failure claude",
+            "timeout": 10,
+            "statusMessage": "Pota: checking whether the delegated model was unavailable"
+          }
+        ]
+      }
+    ],
     "Stop": [
       {
         "hooks": [
