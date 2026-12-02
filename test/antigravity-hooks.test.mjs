@@ -81,8 +81,8 @@ test("pre-invocation builds the prompt capsule only for invocationNum 0", async 
     const first = runHook(env, "pre-invocation", { ...base, invocationNum: 0 });
     assert.equal(first.status, 0);
     const text = first.output.injectSteps[0].systemMessage.systemMessage;
-    assert.match(text, /^Pota kernel: root MEMORY\.md is optional/);
-    assert.match(text, /non-trivial implementation.*load pota-plan/i);
+    assert.match(text, /^Pota: non-trivial implementation or planned work: load pota-plan first\./);
+    assert.ok(!text.includes("\n"), "the idle prompt capsule is one line");
     assert.doesNotMatch(text, /Pota CLI:/);
 
     for (const invocationNum of [1, 5]) {
@@ -327,7 +327,7 @@ test("injected text keeps the prompt capsule budgets and folds in user notices o
   await withWorkspace(async ({ repo, env }) => {
     const idle = runHook(env, "pre-invocation", { conversationId, workspacePaths: [repo], invocationNum: 0, lastUserInput: "Go" });
     const idleText = idle.output.injectSteps[0].systemMessage.systemMessage;
-    assert.ok(idleText.length <= 940, `idle capsule is ${idleText.length} characters; budget is 940`);
+    assert.ok(idleText.length <= 220, `idle capsule is ${idleText.length} characters; budget is 220`);
 
     await startGoal({
       root: repo,

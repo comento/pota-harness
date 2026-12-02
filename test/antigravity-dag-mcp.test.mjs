@@ -327,7 +327,7 @@ test("3. 비간섭 워크스페이스 레지스트리, symlink 방어, 우선순
       lastUserInput: "Hi",
     });
     assert.equal(cliPreSymDir.status, 0);
-    assert.match(cliPreSymDir.output.injectSteps[0].systemMessage.systemMessage, /^Pota kernel:/);
+    assert.match(cliPreSymDir.output.injectSteps[0].systemMessage.systemMessage, /^Pota: non-trivial implementation/);
     assert.deepEqual(await readdir(outsideDir), []);
 
     // symlinked workspaces.json 방어 (외부 파일에 쓰지 않고 훅은 정상 exit 0 반환)

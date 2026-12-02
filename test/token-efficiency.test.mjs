@@ -45,15 +45,29 @@ test("hook context is a compact phase capsule without dropping recovery state", 
       payload: { cwd: root, session_id: "budget-session", prompt: "Implement the fix" },
     });
     const idleContext = idle.hookOutput.hookSpecificOutput.additionalContext;
-    assert.ok(idleContext.length <= 940, `idle hook is ${idleContext.length} characters; budget is 940`);
-    assert.match(idleContext, /carry the work exactly that far; waiting on CI is not a stop: check it and continue\./);
-    assert.match(idleContext, /Defect report or factual claim:.*contradicted or cause unconfirmed: change nothing, report the evidence\./);
-    assert.match(idleContext, /^Pota kernel: root MEMORY\.md is optional/);
-    assert.match(idleContext, /non-trivial implementation.*planned-work continuation.*load pota-plan/i);
-    assert.match(idleContext, /known-target Git\/GitHub operations stay plan\/goal-free/i);
-    assert.match(idleContext, /code edits.*conflict resolution.*destructive recovery.*release\/deploy.*design/i);
-    assert.match(idleContext, /consultation.*plan-only/i);
-    assert.match(idleContext, /stop only if active state.*missing, unreadable, or inconsistent/i);
+    assert.ok(idleContext.length <= 220, `idle hook is ${idleContext.length} characters; budget is 220`);
+    assert.ok(!idleContext.includes("\n"), "the idle prompt capsule is one line");
+    assert.match(idleContext, /^Pota: non-trivial implementation or planned work: load pota-plan first\./);
+    assert.match(idleContext, /Defect report or factual claim: verify against docs, tests, logs before editing\./);
+    assert.match(idleContext, /Anomaly you notice mid-work: check it now, not later\.$/);
+
+    const idleStart = await runStateResult("session-start", {
+      root,
+      locale: "en-US",
+      payload: { cwd: root, session_id: "budget-session" },
+    });
+    const startContext = idleStart.hookOutput.hookSpecificOutput.additionalContext.split("\nPota CLI:")[0];
+    assert.ok(startContext.length <= 1400, `idle SessionStart rules are ${startContext.length} characters; budget is 1400`);
+    assert.match(startContext, /^Pota kernel: root MEMORY\.md is optional/);
+    assert.match(startContext, /non-trivial implementation.*planned-work continuation.*load pota-plan/i);
+    assert.match(startContext, /known-target Git\/GitHub operations stay plan\/goal-free/i);
+    assert.match(startContext, /code edits.*conflict resolution.*destructive recovery.*release\/deploy.*design/i);
+    assert.match(startContext, /consultation.*plan-only/i);
+    assert.match(startContext, /Defect report or factual claim:.*contradicted or cause unconfirmed: change nothing, report the evidence\./);
+    assert.match(startContext, /carry the work exactly that far; waiting on CI is not a stop: check it and continue\./);
+    assert.match(startContext, /An anomaly you notice while working:.*check it before the next step or the end of the turn and report the result/);
+    assert.match(startContext, /Never defer the check or ask whether to run it\./);
+    assert.match(startContext, /stop only if active state.*missing, unreadable, or inconsistent/i);
 
     await startGoal({
       root,
@@ -168,7 +182,7 @@ test("foreign sessions receive only a generic fail-closed capsule", async () => 
         payload: { cwd: root, session_id: "foreign-session", turn_id: "terminal-turn", prompt: "Start new work" },
       });
       const context = terminal.hookOutput.hookSpecificOutput.additionalContext;
-      assert.match(context, /^Pota kernel: root MEMORY\.md is optional/);
+      assert.match(context, event === "session-start" ? /^Pota kernel: root MEMORY\.md is optional/ : /^Pota: non-trivial implementation/);
       assert.match(context, /load pota-plan/i);
       assert.doesNotMatch(context, /owned by another session|Secret owner goal|secret-owner|secret-task|Secret task title/i);
     }

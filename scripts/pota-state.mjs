@@ -341,11 +341,10 @@ async function recordStopProgress(root, state, event, payload) {
   return progressed;
 }
 
-// SessionStart lists repository notes (and the plan index while idle); an idle prompt only counts notes. Prompts during
-// an active, paused, blocked, or foreign goal read nothing, since their capsule has no budget left.
+// SessionStart lists repository notes (and the plan index while idle). Prompts read nothing: the idle prompt is one
+// fixed line, and an active, paused, blocked, or foreign capsule has no budget left.
 async function readHookIndex(root, event, recoverable) {
   if (event === "session-start") return hookIndexSnapshot({ root, memory: "list", plans: !recoverable });
-  if (!recoverable) return hookIndexSnapshot({ root, memory: "count", plans: false });
   return null;
 }
 
