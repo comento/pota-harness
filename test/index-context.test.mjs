@@ -14,17 +14,13 @@ const cliLine = `Pota CLI: node ${JSON.stringify(resolve("scripts/pota.mjs"))} g
 // 0.5.0 capsules observed before index context existed; repositories without notes or plans must keep them byte for byte.
 const baseline = {
   en: {
-    sessionStart: "Pota kernel: root MEMORY.md is optional; read it when present. Before non-trivial work, load pota-plan and restore the active plan and current task. Stop only if active state and its skill, plan, or required task ref is missing, unreadable, or inconsistent.",
-    userPromptSubmit: "Pota kernel: root MEMORY.md is optional; read it when present. For non-trivial implementation or planned-work continuation, load pota-plan and restore/create its plan and task. Known-target Git/GitHub operations stay plan/goal-free unless they require code edits, conflict resolution, destructive recovery, release/deploy, or design. Consultation, explanation, and plan-only requests are also goal-free (load pota-consult). Defect report or factual claim: check it against documented rules, tests, logs, or data before editing; contradicted or cause unconfirmed: change nothing, report the evidence. When the request names an end state (merge, release, deploy), carry the work exactly that far; waiting on CI is not a stop: check it and continue. Stop only if active state and its skill, plan, or required task ref is missing, unreadable, or inconsistent.",
+    sessionStart: "Pota kernel: root MEMORY.md is optional; read it when present. For non-trivial implementation or planned-work continuation, load pota-plan and restore/create its plan and task. Known-target Git/GitHub operations stay plan/goal-free unless they require code edits, conflict resolution, destructive recovery, release/deploy, or design. Consultation, explanation, and plan-only requests are also goal-free (load pota-consult). Defect report or factual claim: check it against documented rules, tests, logs, or data before editing; contradicted or cause unconfirmed: change nothing, report the evidence. When the request names an end state (merge, release, deploy), carry the work exactly that far; waiting on CI is not a stop: check it and continue. An anomaly you notice while working: when the tools you have can check it, check it before the next step or the end of the turn and report the result; leave it unverified only when no means exists or it needs the user's decision or a destructive action, and say why. Never defer the check or ask whether to run it. Stop only if active state and its skill, plan, or required task ref is missing, unreadable, or inconsistent.",
+    userPromptSubmit: "Pota: non-trivial implementation or planned work: load pota-plan first. Defect report or factual claim: verify against docs, tests, logs before editing. Anomaly you notice mid-work: check it now, not later.",
   },
   ko: {
-    sessionStart: "Pota kernel: 루트 MEMORY.md는 선택 사항이며, 있으면 읽으세요. 중요 작업 전에 pota-plan을 로드하고 active plan과 current task를 복원하세요. active state와 그 skill·plan·required task reference가 없거나 읽을 수 없거나 일치하지 않을 때만 중단하세요.",
-    userPromptSubmit: "Pota kernel: 루트 MEMORY.md는 선택 사항이며, 있으면 읽으세요. 비단순 구현이나 계획된 작업 재개는 pota-plan과 plan/task를 복원·생성하세요. 대상이 확정된 Git/GitHub 상태·fetch·checkout·merge·push·PR 작업은 코드 수정·충돌 해결·파괴적 복구·릴리스/배포·설계가 필요하지 않으면 plan/goal 없이 실행하세요. 상담·설명·계획 전용도 goal 없이 처리하고, 목표·UX·검증 기준이 불명확하면 pota-consult를 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서화된 규칙·테스트·로그·데이터로 확인하고, 어긋나거나 원인이 확인되지 않으면 바꾸지 말고 근거를 보고하세요. 요청이 끝 지점(병합·릴리스·배포)을 말하면 정확히 거기까지 진행하세요. CI 대기는 멈출 이유가 아니니 상태를 확인하고 이어가세요. active state와 그 skill·plan·required task reference가 없거나 읽을 수 없거나 일치하지 않을 때만 중단하세요.",
+    sessionStart: "Pota kernel: 루트 MEMORY.md는 선택 사항이며, 있으면 읽으세요. 비단순 구현이나 계획된 작업 재개는 pota-plan과 plan/task를 복원·생성하세요. 대상이 확정된 Git/GitHub 상태·fetch·checkout·merge·push·PR 작업은 코드 수정·충돌 해결·파괴적 복구·릴리스/배포·설계가 필요하지 않으면 plan/goal 없이 실행하세요. 상담·설명·계획 전용도 goal 없이 처리하고, 목표·UX·검증 기준이 불명확하면 pota-consult를 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서화된 규칙·테스트·로그·데이터로 확인하고, 어긋나거나 원인이 확인되지 않으면 바꾸지 말고 근거를 보고하세요. 요청이 끝 지점(병합·릴리스·배포)을 말하면 정확히 거기까지 진행하세요. CI 대기는 멈출 이유가 아니니 상태를 확인하고 이어가세요. 작업 중 발견한 이상은 지금 가진 수단으로 확인할 수 있으면 다음 단계나 턴 종료 전에 확인하고 결과를 보고하세요. 미확인으로 남기는 것은 수단이 없거나 사용자 결정·파괴적 작업이 필요할 때뿐이며 이유를 적으세요. 확인을 미루거나 할지 되묻지 마세요. active state와 그 skill·plan·required task reference가 없거나 읽을 수 없거나 일치하지 않을 때만 중단하세요.",
+    userPromptSubmit: "Pota: 비단순 구현·계획된 작업은 pota-plan을 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서·테스트·로그로 확인하세요. 작업 중 발견한 이상은 미루지 말고 지금 확인하세요.",
   },
-};
-const kernelBase = {
-  en: "Pota kernel: root MEMORY.md is optional; read it when present.",
-  ko: "Pota kernel: 루트 MEMORY.md는 선택 사항이며, 있으면 읽으세요.",
 };
 const memoryHeader = {
   en: "Repo memory — docs/memory/<name>.md (index: MEMORY.md); read only what the task needs:",
@@ -224,27 +220,24 @@ test("foreign SessionStart adds the memory block but never plan names", async ()
   });
 });
 
-test("idle UserPromptSubmit adds one count sentence and stays within 620 characters for 9999 notes (en and ko)", async () => {
+test("idle UserPromptSubmit is one fixed line whatever the notes and stays within 220 characters (en and ko)", async () => {
   await withTempRoot(async (root) => {
-    await writeMemory(root, [{ name: "single", summary: "One note." }]);
-    const context = contextOf(await runHook("user-prompt-submit", root));
-    assert.equal(context, insertAfterKernel("en", baseline.en.userPromptSubmit, " docs/memory has 1 notes (index: MEMORY.md); read only those this task needs."));
-  });
-
-  await withTempRoot(async (root) => {
-    const directory = join(root, "docs", "memory");
-    await mkdir(directory, { recursive: true });
-    for (let start = 1; start <= 9999; start += 500) {
-      await Promise.all(Array.from({ length: Math.min(500, 10000 - start) }, (_, offset) => writeFile(join(directory, `n${start + offset}.md`), "# Note\n")));
-    }
-    const sentences = {
-      en: " docs/memory has 9999 notes (index: MEMORY.md); read only those this task needs.",
-      ko: " docs/memory에 노트 9999개가 있습니다(색인: MEMORY.md). 작업에 필요한 것만 읽으세요.",
-    };
+    await writeMemory(root, [{ name: "single", summary: "One note." }, { name: "second", summary: "Another note." }]);
     for (const lang of ["en", "ko"]) {
       const context = contextOf(await runHook("user-prompt-submit", root, { lang }));
-      assert.equal(context, insertAfterKernel(lang, baseline[lang].userPromptSubmit, sentences[lang]));
-      assert.ok(context.length <= 940, `${lang} idle hook is ${context.length} characters; budget is 940`);
+      assert.equal(context, baseline[lang].userPromptSubmit);
+      assert.ok(!context.includes("\n"), `${lang} idle prompt capsule is one line`);
+      assert.ok(context.length <= 220, `${lang} idle hook is ${context.length} characters; budget is 220`);
+    }
+  });
+});
+
+test("idle SessionStart carries the full idle rules within 1400 characters before the index blocks (en and ko)", async () => {
+  await withTempRoot(async (root) => {
+    for (const lang of ["en", "ko"]) {
+      const context = contextOf(await runHook("session-start", root, { lang }));
+      assert.equal(context, `${baseline[lang].sessionStart}\n${cliLine}`);
+      assert.ok(baseline[lang].sessionStart.length <= 1400, `${lang} idle SessionStart rules are ${baseline[lang].sessionStart.length} characters; budget is 1400`);
     }
   });
 });
@@ -433,11 +426,6 @@ function memoryBlockOf(context, lang) {
   assert.ok(start >= 0, `missing ${lang} memory block: ${context}`);
   const end = context.lastIndexOf(`\n${cliLine}`);
   return context.slice(start, end >= 0 ? end : undefined);
-}
-
-function insertAfterKernel(lang, capsule, sentence) {
-  assert.ok(capsule.startsWith(kernelBase[lang]));
-  return `${kernelBase[lang]}${sentence}${capsule.slice(kernelBase[lang].length)}`;
 }
 
 function indexText(notes, extraIndexLines = []) {

@@ -109,3 +109,13 @@ test("progress reports, omission disclosure, and UI show-before-build are pinned
     await expectTokens(path, ["Pota progress:", "--artifact"]);
   }
 });
+
+test("existing plan and memory layouts are followed, and a noticed anomaly is checked now", async () => {
+  await expectTokens("skills/pota-plan/SKILL.md", ["If project instructions set a plan or memory layout, follow it: no `init`, `PLAN.md`, or `MEMORY.md`."]);
+  await expectTokens("skills/pota-work/verification.md", ["## Anomalies Found While Working", "check it before the next step or the end of the turn and report what the check showed", "never ask whether to run it", "is not a finished report"]);
+  for (const path of ["claude/agents/worker.md", "agents/worker.md", "skills/pota-work/roles/worker.md"]) {
+    await expectTokens(path, ["An anomaly you notice while working", "check it now when your tools can and report what the check showed"]);
+  }
+  await expectTokens("skills/pota-review/SKILL.md", ["Reject a report that leaves an anomaly the agent noticed as unverified"]);
+  await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later.", "Never defer the check or ask whether to run it."]);
+});
