@@ -44,6 +44,7 @@ Before settling the brief, consult past records:
 - Checkable in the repository: check it without asking and record an `evidence` assumption.
 - Wrong but cheap to reverse: declare an `inferred` assumption, proceed, and tell the user in one line.
 - Changes the outcome and is hard to reverse: write it under `Open questions` and ask once, as one batched multiple-choice question. Record the answer as a `confirmed` assumption.
+- Leaving out or narrowing something the request named (one item of "all of them", a named deliverable, a named step) is never an `inferred` assumption. Tell the user before the work starts what is left out and why, and list it under `Non-scope`; when it turns up mid-work, say so then. The final report is too late: by then the work has shipped without it.
 
 ## Implicit requirements
 
