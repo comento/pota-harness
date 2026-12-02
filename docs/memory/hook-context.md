@@ -12,9 +12,9 @@ hook 진입점 `scripts/pota-state.mjs`, Antigravity 어댑터 `scripts/pota-sta
 ### 이벤트와 캡슐
 
 - Claude·Codex hook은 5개다: SessionStart, UserPromptSubmit(UPS), PostToolUse(편집 도구 matcher), Stop, SubagentStop. 모두 `pota-state.mjs <event> <claude|codex>`, timeout 10초. 두 파일은 `modules`, 루트 변수(`${CLAUDE_PLUGIN_ROOT}`/`${PLUGIN_ROOT}`), 끝 토큰만 다르다. Antigravity는 `SessionStart`·`PreInvocation`·`PostToolUse`·`Stop` 4개가 어댑터를 부르고, UPS 캡슐은 `invocationNum === 0`인 `PreInvocation`이 `injectSteps`로 넣으며 SubagentStop은 없다. 출처: `hooks/hooks.json`, `hooks/codex.json`, `hooks.json`, `test/plugin-manifests.test.mjs`, `test/antigravity-hooks.test.mjs`.
-- 모든 캡슐은 `Pota kernel: root MEMORY.md is optional; read it when present.`(ko 판 있음)로 시작한다. 이 문장은 테스트가 고정한다. 출처: `pota-state-context.mjs:96-98`, `test/token-efficiency.test.mjs` "hook context is a compact phase capsule without dropping recovery state", `test/goal-state.test.mjs` "automatic context hooks do not initialize an uninitialized repository".
+- idle UPS 한 줄을 뺀 모든 캡슐은 `Pota kernel: root MEMORY.md is optional; read it when present.`(ko 판 있음)로 시작한다. 이 문장은 테스트가 고정한다. 출처: `pota-state-context.mjs:96-98`, `test/token-efficiency.test.mjs` "hook context is a compact phase capsule without dropping recovery state", `test/goal-state.test.mjs` "automatic context hooks do not initialize an uninitialized repository".
 - 상태별 본문(`pota-state-context.mjs:34-131`):
-  - idle: pota-plan 로드 지침. UPS에는 대상이 확정된 Git/GitHub 작업과 상담은 goal 없이 처리한다는 문장이 붙는다.
+  - idle(2.11.0부터): SessionStart가 전체 규칙(`idlePolicy`: pota-plan 로드, goal 없이 처리하는 Git/GitHub·상담, 결함 판정, 끝 지점·대기, 발견한 이상은 지금 확인)을 싣는다. UPS는 고정된 한 줄(`idlePromptLine`: `Pota: non-trivial implementation or planned work: load pota-plan first. …`)만 싣고 kernel 문장·노트 개수·fail-closed 문장은 싣지 않는다. 압축·재개 때 호스트가 SessionStart를 다시 실행하므로 전체 규칙이 다시 실린다.
   - active: plan id, task roadmap(3개 이하면 전부, 넘으면 개수 요약과 현재 위치), current task. UPS에만 곁가지 질문 뒤 복귀 문장이 붙는다.
   - active인데 실행 중 task가 없고 ready task가 모두 수동 승인 게이트(`approvalGate`)에 걸린 경우(2.3.0): `Current:` 줄과 UPS 복귀 문장을 싣지 않고 `Awaiting user approval: <ids>. Do not release the gate yourself; …` 한 줄을 붙인다(ko `사용자 승인 대기: …`). 해제 명령은 캡슐에 넣지 않는다. 예산이 모자라면 id 목록을 `+N more`로 줄인다. 출처: `pota-state-context.mjs` `approvalGateLine`, `test/goal-state.test.mjs` "gated ready tasks are never presented as work to continue and the capsule leaves the gate to the user".
   - paused/blocked: plan·task·blocker와 "자동으로 상태를 바꾸지 말고 `goal resume`".
@@ -42,7 +42,8 @@ hook 진입점 `scripts/pota-state.mjs`, Antigravity 어댑터 `scripts/pota-sta
 
 | 대상 | 상한 | 강제 지점 |
 | --- | --- | --- |
-| UPS idle (노트 9999개 포함, 2.6.3부터 결함 판정 문장, 2.6.4부터 끝 지점·대기 문장 포함) | 940 | `test/token-efficiency.test.mjs:48`, `test/index-context.test.mjs` "idle UserPromptSubmit … 620" |
+| UPS idle (2.11.0부터 고정 한 줄, 노트 수와 무관; 현재 en 206·ko 109) | 220 | `test/token-efficiency.test.mjs` "hook context is a compact phase capsule…", `test/index-context.test.mjs` "idle UserPromptSubmit is one fixed line…" |
+| SessionStart idle 규칙 문장 (`Pota CLI:` 줄과 index 블록 앞까지; 현재 en 1170·ko 663) | 1400 | 같은 두 테스트("idle SessionStart carries the full idle rules…") |
 | UPS active (20 task, 최대 id 포함) | 700 | `test/token-efficiency.test.mjs:73,197` |
 | paused/blocked SessionStart (노트 없음) | 620 | `test/state-recovery-hardening.test.mjs:50,83` |
 | 병렬 active hook / 병렬 줄 | 820 / 160 | `test/goal-dag.test.mjs:256-257` |
@@ -55,7 +56,7 @@ hook 진입점 `scripts/pota-state.mjs`, Antigravity 어댑터 `scripts/pota-sta
 
 ### 인덱스 주입
 
-- SessionStart idle은 memory 블록과 plan 줄을 싣는다. SessionStart active·paused·blocked·foreign은 memory 블록만 싣는다. UPS idle은 노트가 1개 이상일 때 개수 문장 1개만 싣는다. 그 밖의 UPS는 디스크를 읽지 않는다. 출처: `pota-state.mjs:153-157`.
+- SessionStart idle은 memory 블록과 plan 줄을 싣는다. SessionStart active·paused·blocked·foreign은 memory 블록만 싣는다. UPS는 상태와 무관하게 index를 읽지 않는다(2.11.0부터 idle 포함). 출처: `pota-state.mjs` `readHookIndex`.
 - memory 블록: 항목이 8개 이하이고 640자 이하면 `- name: summary` 줄(줄 84자, 이름 32자 clip)로 싣는다. 넘치면 이름만 쉼표로 이어 싣고 ` +N more in MEMORY.md`를 붙인다. 미색인 노트는 이름만 싣고 `(index out of date: run pota memory index)`를 붙인다.
 - hook이 보여 주는 summary는 `MEMORY.md` 줄의 문구다. 노트 본문은 읽지 않는다. 노트 이름·summary·plan 이름의 제어문자와 줄 구분자(C0, DEL, C1, U+2028, U+2029)는 렌더링 때 공백으로 바뀌어 한 항목이 한 줄에 머문다. clip은 서로게이트 쌍을 자르지 않는다. 출처: `pota-index.mjs` `memorySnapshot`, `pota-state-context.mjs` `plainText`·`clipText`, `test/index-context.test.mjs` "SessionStart replaces control characters …".
 - plan 줄: 파일 수, Active 이름 최대 3개, Completed 앞 3개, `ARCHIVE.md`가 있으면 `older:` 구. 320자를 넘으면 최근 완료 이름을 뒤에서부터 뺀다. foreign에는 plan 이름을 싣지 않는다(소유자 작업 노출 금지). 출처: `pota-state-context.mjs:198-222`, `test/index-context.test.mjs` "foreign SessionStart … never plan names".
@@ -78,6 +79,7 @@ hook 진입점 `scripts/pota-state.mjs`, Antigravity 어댑터 `scripts/pota-sta
 - hook의 노트 줄은 `- name: ` 포함 84자에서 잘린다. `Summary:`는 핵심을 앞에 쓴다. 이 저장소 노트 6개는 SessionStart에서 모두 뒷부분("…때 읽는다")이 잘린다(ko 실측 1056자).
 - 노트의 `Summary:`를 고치면 `pota memory index`를 실행한다. 실행하지 않으면 hook이 옛 문구를 계속 보여 준다.
 - 예산 테스트를 바꿔야 하면 계획에 계약 변경 사유를 먼저 기록한다.
+- idle UPS 문장의 전달 방식은 2026-12-02에 두 번 쟀다(headless 다회 턴 세션). 8턴 세션의 계획 진입은 haiku 기준 매 프롬프트 15/16, 세션 시작 1회 11/16, 세션 시작 1회 + 프롬프트당 한 줄(152자) 16/16, hook 없음 0/8이었다. 압축 뒤에는 `SessionStart:compact`가 캡슐을 다시 싣는다. 출처: `docs/plan/capsule-delivery-experiment-2.md` Evidence, `docs/plan/capsule-delivery-experiment.md`.
 
 ## References
 

@@ -38,13 +38,14 @@ import { MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
 export function contextResult({ ko, state, event, index = null }) {
   const base = kernelBase(ko);
   const memory = event === "session-start" ? memoryBlock(ko, index?.memory) : "";
-  const idlePolicy = event === "user-prompt-submit"
-    ? (ko
-      ? " 비단순 구현이나 계획된 작업 재개는 pota-plan과 plan/task를 복원·생성하세요. 대상이 확정된 Git/GitHub 상태·fetch·checkout·merge·push·PR 작업은 코드 수정·충돌 해결·파괴적 복구·릴리스/배포·설계가 필요하지 않으면 plan/goal 없이 실행하세요. 상담·설명·계획 전용도 goal 없이 처리하고, 목표·UX·검증 기준이 불명확하면 pota-consult를 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서화된 규칙·테스트·로그·데이터로 확인하고, 어긋나거나 원인이 확인되지 않으면 바꾸지 말고 근거를 보고하세요. 요청이 끝 지점(병합·릴리스·배포)을 말하면 정확히 거기까지 진행하세요. CI 대기는 멈출 이유가 아니니 상태를 확인하고 이어가세요."
-      : " For non-trivial implementation or planned-work continuation, load pota-plan and restore/create its plan and task. Known-target Git/GitHub operations stay plan/goal-free unless they require code edits, conflict resolution, destructive recovery, release/deploy, or design. Consultation, explanation, and plan-only requests are also goal-free (load pota-consult). Defect report or factual claim: check it against documented rules, tests, logs, or data before editing; contradicted or cause unconfirmed: change nothing, report the evidence. When the request names an end state (merge, release, deploy), carry the work exactly that far; waiting on CI is not a stop: check it and continue.")
-    : (ko
-      ? " 중요 작업 전에 pota-plan을 로드하고 active plan과 current task를 복원하세요."
-      : " Before non-trivial work, load pota-plan and restore the active plan and current task.");
+  // Idle rules ride SessionStart once (hosts rerun it after compaction); every idle prompt carries one line only.
+  // Measured in docs/plan/capsule-delivery-experiment-2.md: the line keeps plan entry and defect triage at a fifth of the per-prompt size.
+  const idlePolicy = ko
+    ? " 비단순 구현이나 계획된 작업 재개는 pota-plan과 plan/task를 복원·생성하세요. 대상이 확정된 Git/GitHub 상태·fetch·checkout·merge·push·PR 작업은 코드 수정·충돌 해결·파괴적 복구·릴리스/배포·설계가 필요하지 않으면 plan/goal 없이 실행하세요. 상담·설명·계획 전용도 goal 없이 처리하고, 목표·UX·검증 기준이 불명확하면 pota-consult를 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서화된 규칙·테스트·로그·데이터로 확인하고, 어긋나거나 원인이 확인되지 않으면 바꾸지 말고 근거를 보고하세요. 요청이 끝 지점(병합·릴리스·배포)을 말하면 정확히 거기까지 진행하세요. CI 대기는 멈출 이유가 아니니 상태를 확인하고 이어가세요. 작업 중 발견한 이상은 지금 가진 수단으로 확인할 수 있으면 다음 단계나 턴 종료 전에 확인하고 결과를 보고하세요. 미확인으로 남기는 것은 수단이 없거나 사용자 결정·파괴적 작업이 필요할 때뿐이며 이유를 적으세요. 확인을 미루거나 할지 되묻지 마세요."
+    : " For non-trivial implementation or planned-work continuation, load pota-plan and restore/create its plan and task. Known-target Git/GitHub operations stay plan/goal-free unless they require code edits, conflict resolution, destructive recovery, release/deploy, or design. Consultation, explanation, and plan-only requests are also goal-free (load pota-consult). Defect report or factual claim: check it against documented rules, tests, logs, or data before editing; contradicted or cause unconfirmed: change nothing, report the evidence. When the request names an end state (merge, release, deploy), carry the work exactly that far; waiting on CI is not a stop: check it and continue. An anomaly you notice while working: when the tools you have can check it, check it before the next step or the end of the turn and report the result; leave it unverified only when no means exists or it needs the user's decision or a destructive action, and say why. Never defer the check or ask whether to run it.";
+  const idlePromptLine = ko
+    ? "Pota: 비단순 구현·계획된 작업은 pota-plan을 먼저 로드하세요. 결함 리포트·사실 주장은 수정 전에 문서·테스트·로그로 확인하세요. 작업 중 발견한 이상은 미루지 말고 지금 확인하세요."
+    : "Pota: non-trivial implementation or planned work: load pota-plan first. Defect report or factual claim: verify against docs, tests, logs before editing. Anomaly you notice mid-work: check it now, not later.";
   const failClosed = ko
     ? " active state와 그 skill·plan·required task reference가 없거나 읽을 수 없거나 일치하지 않을 때만 중단하세요."
     : " Stop only if active state and its skill, plan, or required task ref is missing, unreadable, or inconsistent.";
@@ -54,7 +55,8 @@ export function contextResult({ ko, state, event, index = null }) {
   if (!state || state.goal.status !== "active") {
     // Plan names only reach idle sessions: an active capsule already names its exact plan.
     const plans = event === "session-start" ? planBlock(ko, index?.plans) : "";
-    return contextHookResult({ event, message: withBlocks(`${base}${memoryCountSentence(ko, event, index?.memory)}${idlePolicy}${failClosed}`, memory, plans) });
+    if (event === "user-prompt-submit") return contextHookResult({ event, message: idlePromptLine });
+    return contextHookResult({ event, message: withBlocks(`${base}${idlePolicy}${failClosed}`, memory, plans) });
   }
   const task = currentTask(state);
   const planId = state.goal.planId;
@@ -252,14 +254,6 @@ export function appendNotice(result, line, userMessage = null) {
 
 function withBlocks(message, ...blocks) {
   return [message, ...blocks].filter(Boolean).join("\n");
-}
-
-// Idle prompts only learn that notes exist; the list itself stays in SessionStart to keep the per-prompt budget.
-function memoryCountSentence(ko, event, memory) {
-  if (event !== "user-prompt-submit" || !(memory?.count > 0)) return "";
-  return ko
-    ? ` docs/memory에 노트 ${memory.count}개가 있습니다(색인: MEMORY.md). 작업에 필요한 것만 읽으세요.`
-    : ` docs/memory has ${memory.count} notes (index: MEMORY.md); read only those this task needs.`;
 }
 
 // Lists repository notes as "- name: summary" while they fit; past the line or character limit it falls back to
