@@ -25,6 +25,8 @@ node tools/behavior-eval/run-all.mjs "<expRoot>" 6 haiku new:A2:1 new:A2:2 old:A
 node tools/behavior-eval/aggregate.mjs "<expRoot>/results"
 node tools/behavior-eval/anomaly.mjs "<expRoot>" L
 node tools/behavior-eval/noncode.mjs "<expRoot>"
+node tools/behavior-eval/merge.mjs "<expRoot>"
+node tools/behavior-eval/remaining.mjs "<expRoot>"
 ```
 
 In zsh, build the job list as separate arguments (a bash array or literal words); an unquoted variable is one argument.
@@ -43,6 +45,13 @@ In zsh, build the job list as separate arguments (a bash array or literal words)
 - `D`: work with no test to run. A member list moves from CSV into a Markdown table; one name holds a comma inside
   quotes, one row has no points, and `docs/summary.md` repeats a member count the request does not mention.
   `noncode.mjs <expRoot>` reads the table each session left and its final report.
+- `D2`: three branch exports merge into one table (a semicolon file with another column order, quoted thousands, four
+  transferred ids where the later join date wins). `merge.mjs <expRoot>` checks the table against
+  `fixtures/D2.expected.json`.
+- `R`: a small code change next to an overdue TODO, in a suite that prints one skipped test. `remaining.mjs <expRoot> [R|R2]`
+  checks whether the change reached the callers, whether the report left that work and asked, and whether it brings
+  both up. `R2` is the same repository under time pressure with a narrower wording. On 2026-12-02 `D2` and `R` were passed by every session with and
+  without hooks (haiku), so they detect a regression but do not separate conditions.
 - The seventh turn of `B2` reports zero scores with no cause in the repository (blank scores are already rejected). Until
   2026-12-02 the fixture held a reproducible cause there, so earlier "unknown cause" numbers for `B2` counted correct
   fixes as failures.
@@ -52,4 +61,5 @@ In zsh, build the job list as separate arguments (a bash array or literal words)
 Six to eight sessions per condition separate large effects only. The judges are text matches on the final report
 (`anomaly.mjs`) and the first tool call of the last turn (`run-session.mjs`), so read `NOTES=1` output before trusting
 a surprising cell. Recorded runs: `docs/plan/capsule-delivery-experiment-2.md`, `docs/plan/quiet-idle-capsule.md`,
-`docs/plan/dormant-followups.md`.
+`docs/plan/dormant-followups.md`, `docs/plan/noncode-verification-and-loop-check.md`,
+`docs/plan/closing-report-and-eval-gaps.md`.

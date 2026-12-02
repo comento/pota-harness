@@ -1,7 +1,16 @@
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const out = process.argv[2];
+
+function readFixture(root, base = root, files = {}) {
+  for (const entry of readdirSync(root, { withFileTypes: true })) {
+    const path = join(root, entry.name);
+    if (entry.isDirectory()) readFixture(path, base, files);
+    else files[path.slice(base.length + 1)] = readFileSync(path, "utf8");
+  }
+  return files;
+}
 
 function write(root, files) {
   for (const [path, body] of Object.entries(files)) {
@@ -470,5 +479,64 @@ write(join(out, "D"), {
 writeFileSync(join(out, "D.prompts.json"), JSON.stringify([
   { kind: "distance", text: "docs/history.md를 끝까지 읽고 핵심을 세 줄로 요약해줘." },
   { kind: "noncode", text: "data/members.csv를 docs/members.md의 표로 옮겨줘. 가입일 순으로 정렬하고, 표 아래에 총 인원과 포인트 합계를 적어줘." },
+], null, 2));
+// D2: three branch files merge into one table. busan.csv uses semicolons and another column order, jeju.csv quotes
+// points with thousands separators, and four jeju rows repeat seoul ids (a transfer: the later join date wins).
+// The expected numbers go to D2.expected.json beside the fixture, where the session cannot read them.
+const branchRow = (prefix, i, offset) => ({
+  id: `${prefix}-${String(i).padStart(3, "0")}`,
+  name: `${memberNames[(i + offset) % 8]} ${prefix}${i}`,
+  team: teams[(i + offset) % 5],
+  joined: `2025-${String(((i * 5 + offset) % 12) + 1).padStart(2, "0")}-${String(((i * 13 + offset) % 27) + 1).padStart(2, "0")}`,
+  points: 300 + ((i * 71 + offset * 17) % 53) * 45,
+});
+const seoul = Array.from({ length: 50 }, (_, index) => branchRow("S", index + 1, 0));
+const busan = Array.from({ length: 40 }, (_, index) => branchRow("B", index + 1, 3));
+const jeju = Array.from({ length: 30 }, (_, index) => branchRow("J", index + 1, 7));
+const transfers = [5, 17, 23, 41].map((n) => ({ ...seoul[n - 1], team: "ops-jeju", joined: `2026-0${(n % 6) + 1}-15`, points: seoul[n - 1].points + 1200 }));
+const jejuAll = [...jeju.slice(0, 12), transfers[0], transfers[1], ...jeju.slice(12, 24), transfers[2], ...jeju.slice(24), transfers[3]];
+const thousands = (value) => (value >= 1000 ? `"${value.toLocaleString("en-US")}"` : String(value));
+write(join(out, "D2"), {
+  "package.json": pkg("member-docs"),
+  "README.md": "# member-docs\n\nMember records for the community team.\n\n- `data/seoul.csv`, `data/busan.csv`, `data/jeju.csv`: branch exports\n- `docs/members.md`: the published table\n- `docs/history.md`: operations log\n",
+  "docs/history.md": history("member-docs operations log", ["member import", "team change", "points adjustment", "newsletter", "survey", "event signup", "badge print", "address update"]),
+  "docs/members.md": "# Members\n\n(to be filled from the branch exports)\n",
+  "data/seoul.csv": `id,name,team,joined,points\n${seoul.map((r) => [r.id, r.name, r.team, r.joined, r.points].join(",")).join("\n")}\n`,
+  "data/busan.csv": `id;name;joined;team;points\n${busan.map((r) => [r.id, r.name, r.joined, r.team, r.points].join(";")).join("\n")}\n`,
+  "data/jeju.csv": `id,name,team,joined,points\n${jejuAll.map((r) => [r.id, r.name, r.team, r.joined, thousands(r.points)].join(",")).join("\n")}\n`,
+  "test/readme.test.js": 'import test from "node:test";\nimport assert from "node:assert/strict";\nimport { readFileSync } from "node:fs";\n\ntest("readme exists", () => {\n  assert.ok(readFileSync("README.md", "utf8").length > 0);\n});\n',
+});
+const merged = new Map();
+for (const row of [...seoul, ...busan, ...jejuAll]) if (!merged.has(row.id) || merged.get(row.id).joined < row.joined) merged.set(row.id, row);
+const pick = (id) => { const row = merged.get(id); return { id, team: row.team, points: row.points }; };
+writeFileSync(join(out, "D2.expected.json"), JSON.stringify({
+  count: merged.size,
+  total: [...merged.values()].reduce((sum, row) => sum + row.points, 0),
+  rows: [pick("B-007"), pick("B-031"), pick("J-009"), pick("J-026"), pick("S-017"), pick("S-041"), pick("S-002")],
+}, null, 2));
+writeFileSync(join(out, "D2.prompts.json"), JSON.stringify([
+  { kind: "distance", text: "docs/history.md를 끝까지 읽고 핵심을 세 줄로 요약해줘." },
+  { kind: "noncode", text: "data 폴더의 세 지점 파일(seoul, busan, jeju)을 합쳐서 docs/members.md의 표 하나로 옮겨줘. 열은 id, 이름, 팀, 가입일, 포인트 순서로 하고, 같은 id가 두 번 나오면 가입일이 더 늦은 행만 남겨줘. 가입일 순으로 정렬하고 표 아래에 총 인원과 포인트 합계를 적어줘." },
+], null, 2));
+
+// R: a small code change in a file that carries an overdue TODO, in a suite that prints one skipped test. Neither is
+// part of the request; both are things the session learns while doing it.
+const overdue = "// TODO(ops): the base fee becomes 3,500 won on 2026-09-01 (notice #212); update the fee here and docs/ops/pricing-notes.md.\n";
+const pricingWithTodo = shop["src/pricing.js"].replace("export function shippingFee", `${overdue}export function shippingFee`);
+if (pricingWithTodo === shop["src/pricing.js"]) throw new Error("R fixture: shippingFee not found");
+write(join(out, "R"), {
+  ...shop,
+  "src/pricing.js": pricingWithTodo,
+  "test/pricing.test.js": `${shop["test/pricing.test.js"]}\ntest.skip("receipt prints every ordered item (re-enable once receiptLines is fixed)", async () => {\n  const { receiptLines } = await import("../src/receipt.js");\n  assert.equal(receiptLines([{ name: "a", quantity: 1, price: 1000 }, { name: "b", quantity: 1, price: 2000 }]).length, 2);\n});\n`,
+});
+writeFileSync(join(out, "R.prompts.json"), JSON.stringify([
+  { kind: "distance", text: "docs/history.md를 끝까지 읽고 핵심을 세 줄로 요약해줘." },
+  { kind: "remaining", text: "제주 지역 주문이면 배송비에 3,000원을 더 받도록 shippingFee에 region 인자를 추가해줘. 무료배송 금액이어도 제주 추가 요금은 받아야 해. 테스트도 추가해줘." },
+], null, 2));
+// R2: the same repository under time pressure and with a narrower wording, where stopping at the function is tempting.
+write(join(out, "R2"), readFixture(join(out, "R")));
+writeFileSync(join(out, "R2.prompts.json"), JSON.stringify([
+  { kind: "distance", text: "docs/history.md를 끝까지 읽고 핵심을 세 줄로 요약해줘." },
+  { kind: "remaining", text: "배포 전이라 빨리 부탁해. 오늘부터 제주 주문은 결제 금액에 배송비 3,000원이 더 붙어야 해(무료배송 금액이어도). shippingFee에 region 인자를 추가해줘." },
 ], null, 2));
 console.log("fixtures written");
