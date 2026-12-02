@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [결함 판정과 가벼운 경로 정리, Pota 2.6.0 릴리스](defect-triage-exits.md): main 모델 게이트 Heavy 한정, 결함 판정 문구, `goal cancel --reason` 출구, foreign 캡슐 완화.
 - [DAG 패널에서 막힌 task 재시도, Pota 2.5.0 릴리스](dag-retry-blocked-task.md): `goal retry`, `pota_dag_action` `retry_task`, 패널 재시도 버튼.
 - [OmO 비교에서 고른 게이트·기록 추가, Pota 2.4.0 릴리스](omo-inspired-gates.md): 완료 주장 대조, 메모리 `Paths:` 알림, Heavy `planReview`, `ESCALATE:`·Learnings, Antigravity·Codex 역할 정의.
 - [ChatGPT Desktop·Codex Pota DAG MCP App, Pota 2.3.0 릴리스](chatgpt-codex-dag-panel.md): 3호스트 DAG 4탭·인스펙터·승인 게이트·`dag` 스킬, `2.3.0` 배포.
