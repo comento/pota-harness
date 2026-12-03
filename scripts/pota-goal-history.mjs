@@ -70,6 +70,14 @@ export function buildGoalHistoryRecord(state, { root = process.cwd(), recordedBy
     if (latest.has(key)) reruns += 1;
     latest.add(key);
   }
+  // The state file is deleted with the goal, so the DAG panes read each task's final receipt counts from here.
+  const taskEvidence = Object.fromEntries(tasks.map((task) => {
+    const kinds = {};
+    for (const receipt of receipts) {
+      if (receipt.scope === "task" && receipt.taskId === task.id) kinds[receipt.kind] = (kinds[receipt.kind] ?? 0) + 1;
+    }
+    return [task.id, kinds];
+  }));
   const models = {};
   const efforts = {};
   for (const task of tasks) {
@@ -102,6 +110,7 @@ export function buildGoalHistoryRecord(state, { root = process.cwd(), recordedBy
       reruns,
       byKind,
     },
+    taskEvidence,
     waivers: {
       effort: tasks.filter((task) => task.effortWaiver).length,
       design: tasks.filter((task) => task.designWaiver).length,
@@ -290,6 +299,7 @@ export async function goalHistoryStats({ root = process.cwd(), limit } = {}) {
       receipts: count(record.receipts?.total),
       reruns: count(record.receipts?.reruns),
       memoryPromotion: record.memoryPromotion,
+      ...(record.taskEvidence ? { taskEvidence: record.taskEvidence } : {}),
     })),
   };
 }

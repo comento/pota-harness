@@ -66,6 +66,7 @@ const MESSAGES = {
     recorded: "기록",
     blocker: "막힘 사유",
     none: "없음",
+    unknown: "알 수 없음",
     tabs: { dag: "DAG", diff: "Diff", plan: "Plan", stats: "에이전트·통계" },
     pause: "일시정지",
     resume: "재개",
@@ -137,6 +138,7 @@ const MESSAGES = {
     recorded: "recorded",
     blocker: "blocker",
     none: "none",
+    unknown: "unknown",
     tabs: { dag: "DAG", diff: "Diff", plan: "Plan", stats: "Agents & Stats" },
     pause: "Pause",
     resume: "Resume",
@@ -252,6 +254,7 @@ export function cardLines(node, ctx) {
   const collected = required.filter((kind) => task.evidence.includes(kind));
   let progress = "";
   if (node.state === "blocked") progress = task.blocker ?? words.state.blocked;
+  else if (task.evidenceUnknown) progress = `${words.evidence} ${words.unknown}`;
   else if (required.length > 0) {
     const dots = required.map((kind) => (task.evidence.includes(kind) ? "●" : "○")).join("");
     progress = `${words.evidence} ${dots} ${collected.length}/${required.length}`;
@@ -261,7 +264,7 @@ export function cardLines(node, ctx) {
     `${words.state[node.state]}${task.blocker ? ` — ${task.blocker}` : ""}`,
     task.approvalGate === true ? `⏸ ${words.gateBadge}` : null,
     task.dependsOn.length > 0 ? `${words.after}: ${task.dependsOn.join(", ")}` : null,
-    required.length > 0 ? `${words.evidence}: ${required.map((kind) => `${kind} ${task.evidence.includes(kind) ? "●" : "○"}`).join(", ")}` : null,
+    required.length > 0 ? `${words.evidence}: ${task.evidenceUnknown ? words.unknown : required.map((kind) => `${kind} ${task.evidence.includes(kind) ? "●" : "○"}`).join(", ")}` : null,
     task.writeScope && task.writeScope.length > 0
       ? `${words.writeScope}: ${task.writeScope.slice(0, 3).join(", ")}${task.writeScope.length > 3 ? ` +${task.writeScope.length - 3}` : ""}`
       : null,
@@ -300,7 +303,7 @@ export function detailSections(snapshot, agentTask, agents, ctx) {
       activity: agent?.activity ?? "",
       calls: agent?.calls ?? 0,
       elapsed: since !== undefined && ctx.minute > 0 ? formatElapsed(ctx.minute - since, ctx.locale) : "",
-      evidence: task.requiredEvidence.map((kind) => ({ kind, done: task.evidence.includes(kind) })),
+      evidence: task.evidenceUnknown ? [] : task.requiredEvidence.map((kind) => ({ kind, done: task.evidence.includes(kind) })),
     };
   });
   const blocked = snapshot.tasks.filter((item) => item.status === "blocked")
@@ -393,7 +396,7 @@ export function taskDetail(task, locale) {
     `${words.model}: ${task.model ?? words.none} · ${words.effectiveModel}: ${task.effectiveModel ?? words.none} · ${words.effort}: ${task.effort ?? words.none}`,
     `${words.after}: ${list(task.dependsOn)}`,
     `${words.evidence} ${words.required}: ${list(task.requiredEvidence)}`,
-    `${words.evidence} ${words.recorded}: ${list(task.evidence)}`,
+    `${words.evidence} ${words.recorded}: ${task.evidenceUnknown ? words.unknown : list(task.evidence)}`,
   ];
   if (task.blocker) lines.push(`${words.blocker}: ${task.blocker}`);
   if (task.approvalGate === true) lines.push(`⏸ ${words.gateBadge}`);
