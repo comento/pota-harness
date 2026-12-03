@@ -53,6 +53,8 @@ type EngineOptions = {
   stats?: (root: string) => string;
   /** Held before each `fs.exists` answer. */
   wait?: () => Promise<void>;
+  /** The engine refuses `/dag`, as it does when a skill holds the name. */
+  refuseCommand?: boolean;
 };
 
 /** The engine beneath the plugin: `goal status` answering `status(root)`, panes kept in memory. */
@@ -83,7 +85,10 @@ function engine(on: On, status: (root: string) => string, options: EngineOptions
     const stdout = e.argv.includes("stats") ? options.stats?.(root) ?? '{"recent":[]}' : status(root);
     return { value: { exitCode: 0, stdout, stderr: "", isStdoutTruncated: false, isStderrTruncated: false } };
   });
-  on("command.register", () => ({ value: { command: "dag" } }));
+  on("command.register", () => {
+    if (options.refuseCommand) throw new Error('"/dag" refused');
+    return { value: { command: "dag" } };
+  });
   on("ui.open", () => {
     world.opens += 1;
     world.isOpen = true;
@@ -174,6 +179,20 @@ test("goal start opens the pane once; the same plan again does not, a replan doe
   current = REPLAN;
   await runGoal($, clock, "replan");
   expect(world.opens).toBe(2);
+});
+
+test("a refused /dag registration is told to the person, and planning still opens the pane", async ($, on) => {
+  const toasts: string[] = [];
+  const { world, clock } = engine(on, () => PLAN, { refuseCommand: true });
+  on("ui.toast", (_, e) => {
+    toasts.push(e.text);
+    return { value: undefined };
+  });
+  await $.session.start({ cwd: "/repo", surface: "desktop", isInteractive: true });
+  expect(toasts.length).toBe(1);
+  expect(toasts[0]).toMatch(/\/dag/);
+  await runGoal($, clock, "start");
+  expect(world.opens).toBe(1);
 });
 
 test("a read-only goal command neither refreshes nor opens", async ($, on) => {

@@ -88,6 +88,10 @@
 
 - Tests: `test/dag-final-evidence.test.mjs` 3개가 수정 전 실패, 수정 후 통과. `claude plugin test .` 32개 통과, `tsc --noEmit` 오류 없음, `npm run check` 통과.
 - 테스트 계약 변경: `test/goal-history.test.mjs`의 레코드 키 목록에 `taskEvidence`를 더했다.
+- 화면 확인: 실제 MCP 서버 응답을 앱 HTML에 넣어 헤드리스 Chrome으로 작업 상세와 통계 탭을 열었다. 기록이 있으면 영수증 2개, 없으면 "알 수 없음"으로 나온다.
+- 병합: dev PR comento/pota-harness#75(`58427f9`, CI 8개 통과), main PR comento/pota-harness#76(`8ae402a`, 태그 `v2.12.3`, CI 8개 통과).
+- 설치본: Claude Code(user)와 Antigravity 2.12.2→2.12.3. 두 설치본 `pota doctor` 실패 없음.
+- 호환: 2.12.2 CLI가 2.12.3이 쓴 history를 읽는다.
 - Memory promotion: docs/memory/goal-state.md
 
 ## Status

@@ -67,10 +67,10 @@ agy plugin install https://github.com/comento/pota-harness
 
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
-| Skill | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
+| Skill | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hook | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 같은 5개(`/hooks`에서 승인한 뒤) | SessionStart, PreInvocation(프롬프트 컨텍스트), PostToolUse, Stop. SubagentStop 없음 |
 | Agent `explorer`, `ui-designer`, `worker` | 있음(플러그인 agent `pota:explorer`, `pota:ui-designer`, `pota:worker`) | 역할 파일(`skills/pota-work/roles/`)을 orchestrator가 dispatch 프롬프트 맨 앞에 넣음(Codex 플러그인은 agent를 등록할 수 없음) | 있음(플러그인의 `agents/`) |
-| DAG 패널 | mod pane, mod 명령 `/dag`로 엶 | MCP App(`pota-dag` 서버), `$dag`로 엶 | MCP App(`pota-dag` 서버), `/dag`로 엶 |
+| DAG 패널 | mod pane, mod 명령 `/dag`로 엶 | MCP App(`pota-dag` 서버), `$pota-dag`로 엶 | MCP App(`pota-dag` 서버), `/pota-dag`로 엶 |
 
 Antigravity `invoke_subagent`의 agent 이름과 Codex 역할 파일 방식은 아직 실제 세션에서 실행해 보지 않았으며, `agy plugin validate`가 agent 3개를 처리하는 것까지만 확인했습니다.
 
@@ -212,7 +212,7 @@ script, template, agent, model guidance는 호스트의 플러그인 사본에 �
 - `pota-plan`: 관련 메모리 노트와 관련 완료 계획(최대 3개)을 재활용한 뒤 `docs/plan/` 아래에 decision-complete plan을 만듭니다.
 - `pota-work`: 현재 `PLAN.md`의 다음 모듈 작업을 실행하고 두 검증 게이트를 확보합니다.
 - `pota-review`: 계획, memory, 증거를 기준으로 완료된 작업을 검토합니다.
-- `dag`: [DAG 패널](#dag-panel)만 엽니다. 계획·편집·goal 상태 변경은 하지 않습니다.
+- `pota-dag`: [DAG 패널](#dag-panel)만 엽니다. 계획·편집·goal 상태 변경은 하지 않습니다.
 
 `SessionStart`에서 Pota는 구현 또는 계속 실행 요청 자체가 goal 생성 권한이며 사용자가 “goal”을 직접 말할 필요가 없다는 모델 가시 지침을 한 번 주입하고, goal이 없는 `UserPromptSubmit`마다 한 줄(비단순 구현은 `pota-plan` 먼저, 결함 리포트·사실 주장은 수정 전에 확인, 작업 중 발견한 이상은 지금 확인)만 덧붙입니다. 에이전트는 먼저 트리아지를 active task로 둔 초기 저장소 계획을 작성하고, 탐색·트리아지 전에 가능한 경우 Codex `update_plan`과 `create_goal`로 같은 roadmap을 UI에 표시한 뒤 저장소 Pota goal을 시작합니다. 트리아지 결과로 두 계획을 decision-complete 구현 계획으로 갱신한 뒤에만 구현합니다. 활성 goal은 전체 순서형 roadmap, 각 상태, 현재 task를 hook 컨텍스트에 유지하므로 곁가지 질문 뒤 원래 작업으로 돌아갈 수 있습니다. 상담·설명·계획 전용 요청은 goal 없이 처리합니다.
 
@@ -274,7 +274,7 @@ mod 기능이 있는 Claude Code가 필요합니다(Claude Code 2.1.325의 mod A
 ### Antigravity and Codex / ChatGPT Desktop (MCP App)
 
 - `pota-dag` 서버는 플러그인이 등록하며(Antigravity: 루트 `mcp_config.json`, Codex / ChatGPT Desktop: `.codex-plugin/mcp.json`), 의존성 없이 `scripts/pota-dag-mcp.mjs`를 stdio로 실행합니다.
-- 에이전트는 `goal start` 직후와 활성 goal을 재개할 때 `open_pota_dag` 도구를 호출합니다. 직접 열려면 `dag` skill을 씁니다: Antigravity는 `/dag`, Codex는 `$dag`(Codex 플러그인은 슬래시 명령을 등록할 수 없습니다). Antigravity는 패널을 사이드바 항목과 보조 패널로도 제공합니다.
+- 에이전트는 `goal start` 직후와 활성 goal을 재개할 때 `open_pota_dag` 도구를 호출합니다. 직접 열려면 `pota-dag` skill을 씁니다: Antigravity는 `/pota-dag`, Codex는 `$pota-dag`(Codex 플러그인은 슬래시 명령을 등록할 수 없습니다). Antigravity는 패널을 사이드바 항목과 보조 패널로도 제공합니다.
 - `open_pota_dag`는 모델에게 작은 요약만 돌려주고, 화면 데이터는 패널이 직접 불러옵니다. 일시정지·재개·게이트 컨트롤은 Pota hook이 최근 활성으로 기록한 워크스페이스(`~/.pota/hosts/antigravity-dag/workspaces.json`)에서만 동작합니다.
 - 인스펙터에서 에이전트에게 task 검토를 요청하는 후속 메시지를 대화로 보낼 수 있습니다.
 - Antigravity에서 서버가 내려가 있으면 에이전트가 `node "<pluginRoot>/scripts/pota-dag-mcp.mjs" ensure`를 실행하고 한 번 다시 시도합니다. 패널을 쓸 수 없어도 작업은 막지 않습니다.
@@ -288,7 +288,7 @@ Pota는 Antigravity CLI(`agy`)를 지원하고 Antigravity IDE는 지원하지 �
 - `write_to_file`, `replace_file_content`, `multi_replace_file_content`의 `PostToolUse`는 comment checker와 goal 알림을 실행하고, 결과는 다음 `PreInvocation`에 들어갑니다.
 - `Stop`은 활성 goal에 끝나지 않은 task가 있으면 에이전트가 작업을 계속하게 합니다. `SubagentStop`은 없습니다.
 
-skill은 `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag`로 호출합니다. workflow는 Antigravity 플러그인의 구성요소가 아닙니다. 루트 `mcp_config.json`은 [DAG 패널](#dag-panel)용 `pota-dag` MCP 서버를 등록합니다. 어댑터는 Antigravity hook 문서를 따른 것이며, 실제 `agy` 세션 안에서의 동작은 아직 확인하지 않았습니다.
+skill은 `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag`로 호출합니다. workflow는 Antigravity 플러그인의 구성요소가 아닙니다. 루트 `mcp_config.json`은 [DAG 패널](#dag-panel)용 `pota-dag` MCP 서버를 등록합니다. 어댑터는 Antigravity hook 문서를 따른 것이며, 실제 `agy` 세션 안에서의 동작은 아직 확인하지 않았습니다.
 
 ## Locale Policy
 
