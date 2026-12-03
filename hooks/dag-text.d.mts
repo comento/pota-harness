@@ -45,6 +45,7 @@ export type Messages = {
   elapsed: { under: string; minutes: (m: number) => string; hours: (h: number, m: number) => string };
   opened: string;
   notPlaced: string;
+  commandRefused: string;
   closed: string;
   refreshing: string;
   usage: string;

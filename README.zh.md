@@ -67,10 +67,10 @@ agy plugin install https://github.com/comento/pota-harness
 
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
-| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
+| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 同样 5 个(在 `/hooks` 中批准后) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop；没有 SubagentStop |
 | Agents `explorer`, `ui-designer`, `worker` | 有(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)，由 orchestrator 放在 dispatch prompt 开头(Codex plugin 无法注册 agents) | 有(plugin 中的 `agents/`) |
-| DAG 面板 | mod pane，用 mod 命令 `/dag` 打开 | MCP App(`pota-dag` server)，用 `$dag` 打开 | MCP App(`pota-dag` server)，用 `/dag` 打开 |
+| DAG 面板 | mod pane，用 mod 命令 `/dag` 打开 | MCP App(`pota-dag` server)，用 `$pota-dag` 打开 | MCP App(`pota-dag` server)，用 `/pota-dag` 打开 |
 
 Antigravity `invoke_subagent` 中的 agent 名称和 Codex 的 role file 方式尚未在真实 session 中运行；仅确认了 `agy plugin validate` 能处理这 3 个 agents。
 
@@ -203,7 +203,7 @@ root files 保持简短，细节移到 `docs/` 下，让 agents 只读取当前�
 - `pota-plan`: 在 `docs/plan/` 下创建 decision-complete plan。
 - `pota-work`: 执行当前 `PLAN.md` 中的下一个 module task，并收集两个 verification gates。
 - `pota-review`: 根据 plan、memory 和 evidence review completed tasks。
-- `dag`: 只打开 [DAG 面板](#dag-panel)；从不做 plan、编辑或改变 goal state。
+- `pota-dag`: 只打开 [DAG 面板](#dag-panel)；从不做 plan、编辑或改变 goal state。
 
 Pota 只在 `POTA_HOME`(默认 `~/.pota`)下写入，从不写入自己的 plugin 副本。Codex 把 hook 批准绑定到 plugin 内容，修改了自身的副本会失去批准。host 的 plugin 文件只由 host 自己的 plugin 命令安装、更新和删除。
 
@@ -260,7 +260,7 @@ Pota 把数据放在 `POTA_HOME`(默认 `~/.pota`)下，由所有 host 的 plugi
 ### Antigravity and Codex / ChatGPT Desktop (MCP App)
 
 - `pota-dag` server 由 plugin 注册(Antigravity:根目录的 `mcp_config.json`;Codex / ChatGPT Desktop:`.codex-plugin/mcp.json`),通过 stdio 运行 `scripts/pota-dag-mcp.mjs`,没有任何依赖。
-- agent 会在 `goal start` 之后以及恢复 active goal 时立即调用 `open_pota_dag` 工具。要自己打开面板,请使用 `dag` skill:Antigravity 上是 `/dag`,Codex 上是 `$dag`(Codex plugin 无法注册 slash command)。Antigravity 还把面板作为侧边栏条目和辅助 pane 提供。
+- agent 会在 `goal start` 之后以及恢复 active goal 时立即调用 `open_pota_dag` 工具。要自己打开面板,请使用 `pota-dag` skill:Antigravity 上是 `/pota-dag`,Codex 上是 `$pota-dag`(Codex plugin 无法注册 slash command)。Antigravity 还把面板作为侧边栏条目和辅助 pane 提供。
 - `open_pota_dag` 只向 model 返回一份简短的摘要;面板自行加载数据。暂停、恢复和 gate 控件只对 Pota hooks 记录为最近活动的 workspace 生效(`~/.pota/hosts/antigravity-dag/workspaces.json`)。
 - inspector 可以向对话发送一条后续消息,请 agent review 某个 task。
 - 在 Antigravity 上 server 未运行时,agent 会运行 `node "<pluginRoot>/scripts/pota-dag-mcp.mjs" ensure` 并重试一次;面板不可用绝不会阻塞工作。
@@ -274,7 +274,7 @@ Pota 支持 Antigravity CLI(`agy`)，不支持 Antigravity IDE。plugin 的 mani
 - `write_to_file`、`replace_file_content`、`multi_replace_file_content` 的 `PostToolUse` 运行 comment checker 和 goal 提醒，结果在下一个 `PreInvocation` 加入。
 - 活动 goal 还有未完成的 task 时，`Stop` 让 agent 继续工作。没有 `SubagentStop`。
 
-skills 以 `/pota-plan`、`/pota-work`、`/pota-review`、`/pota-memory`、`/dag` 调用；workflows 不是 Antigravity plugin 的组成部分。根目录的 `mcp_config.json` 为 [DAG 面板](#dag-panel) 注册 `pota-dag` MCP server。adapter 依据 Antigravity 的 hook 文档实现，在真实 `agy` session 中的行为尚未验证。
+skills 以 `/pota-plan`、`/pota-work`、`/pota-review`、`/pota-memory`、`/pota-dag` 调用；workflows 不是 Antigravity plugin 的组成部分。根目录的 `mcp_config.json` 为 [DAG 面板](#dag-panel) 注册 `pota-dag` MCP server。adapter 依据 Antigravity 的 hook 文档实现，在真实 `agy` session 中的行为尚未验证。
 
 ## Locale Policy
 

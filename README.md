@@ -75,10 +75,10 @@ Run the same command again to update by hand (Pota's `SessionStart` auto-update 
 
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
-| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
+| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | the same five, after approval in `/hooks` | SessionStart, PreInvocation (prompt context), PostToolUse, Stop; no SubagentStop |
 | Agents `explorer`, `ui-designer`, `worker` | yes (plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files (`skills/pota-work/roles/`) that the orchestrator puts at the top of the dispatch prompt, since a Codex plugin cannot register agents | yes (`agents/` in the plugin) |
-| DAG panel | mod pane, opened with the mod command `/dag` | MCP App (`pota-dag` server), opened with `$dag` | MCP App (`pota-dag` server), opened with `/dag` |
+| DAG panel | mod pane, opened with the mod command `/dag` | MCP App (`pota-dag` server), opened with `$pota-dag` | MCP App (`pota-dag` server), opened with `/pota-dag` |
 
 The Antigravity `invoke_subagent` agent names and the Codex role-file approach have not yet been run in a real session; only `agy plugin validate` processing the three agents was checked.
 
@@ -220,7 +220,7 @@ Scripts, templates, agents, and model guidance stay in the host's plugin copy; n
 - `pota-plan`: reuses related memory notes and at most 3 related completed plans, then creates a decision-complete plan under `docs/plan/`.
 - `pota-work`: executes the next module task in the current `PLAN.md` with two verification gates.
 - `pota-review`: reviews completed tasks against plan, memory, and evidence.
-- `dag`: only opens the [DAG panel](#dag-panel); it never plans, edits, or changes goal state.
+- `pota-dag`: only opens the [DAG panel](#dag-panel); it never plans, edits, or changes goal state.
 
 At `SessionStart`, Pota injects model-visible guidance once that non-trivial implementation or continuation of planned work authorizes goal creation even if the user never says “goal,” and each `UserPromptSubmit` without a goal adds one line only: load `pota-plan` first for non-trivial work, verify a defect report or factual claim before editing, and check an anomaly you notice now. Routine known-target Git/GitHub operations—status, fetch, checkout, branch, merge, push, and PR management—stay plan/goal-free unless they require code edits, conflict resolution, destructive recovery, release/deploy, or design. For planned work, the agent first writes an initial repository plan with triage as the active task, synchronizes the roadmap before exploration, and updates it to a decision-complete revision before implementation. An active goal keeps the ordered roadmap and current task in hook context so a side question returns to the original work. Consultation, explanation, and plan-only requests also remain goal-free.
 
@@ -282,7 +282,7 @@ It needs a Claude Code with mod support (written against the Claude Code 2.1.325
 ### Antigravity and Codex / ChatGPT Desktop (MCP App)
 
 - The `pota-dag` server is registered by the plugin (Antigravity: root `mcp_config.json`; Codex / ChatGPT Desktop: `.codex-plugin/mcp.json`) and runs `scripts/pota-dag-mcp.mjs` over stdio with no dependencies.
-- The agent calls the `open_pota_dag` tool right after `goal start` and when it resumes an active goal. To open the panel yourself, use the `dag` skill: `/dag` on Antigravity, `$dag` on Codex (a Codex plugin cannot register a slash command). Antigravity also offers the panel as a sidebar entry and as an auxiliary pane.
+- The agent calls the `open_pota_dag` tool right after `goal start` and when it resumes an active goal. To open the panel yourself, use the `pota-dag` skill: `/pota-dag` on Antigravity, `$pota-dag` on Codex (a Codex plugin cannot register a slash command). Antigravity also offers the panel as a sidebar entry and as an auxiliary pane.
 - `open_pota_dag` returns only a small summary to the model; the panel loads its data itself. The pause, resume, and gate controls work only on workspaces the Pota hooks have recorded as recently active (`~/.pota/hosts/antigravity-dag/workspaces.json`).
 - The inspector can send a follow-up message to the conversation that asks the agent to review a task.
 - If the server is down on Antigravity, the agent runs `node "<pluginRoot>/scripts/pota-dag-mcp.mjs" ensure` and retries once; an unavailable panel never blocks the work.
@@ -295,7 +295,7 @@ Pota supports the Antigravity CLI (`agy`); the Antigravity IDE is not supported.
 - `PostToolUse` on `write_to_file`, `replace_file_content`, and `multi_replace_file_content` runs the comment checker and the goal reminder; its result is added at the next `PreInvocation`.
 - `Stop` keeps the agent working while the active goal has an unfinished task. There is no `SubagentStop`.
 
-Skills are called as `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, and `/dag`; workflows are not part of Antigravity plugins. The root `mcp_config.json` registers the `pota-dag` MCP server for the [DAG panel](#dag-panel). The adapter follows the Antigravity hook documentation; its behaviour inside a real `agy` session has not been verified yet.
+Skills are called as `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, and `/pota-dag`; workflows are not part of Antigravity plugins. The root `mcp_config.json` registers the `pota-dag` MCP server for the [DAG panel](#dag-panel). The adapter follows the Antigravity hook documentation; its behaviour inside a real `agy` session has not been verified yet.
 
 ## Locale Policy
 

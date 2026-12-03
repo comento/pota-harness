@@ -67,10 +67,10 @@ Para atualizar manualmente, rode o mesmo comando de novo (quando instalado, o au
 
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
-| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
+| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | os mesmos cinco, após aprovação em `/hooks` | SessionStart, PreInvocation (contexto do prompt), PostToolUse, Stop; sem SubagentStop |
 | Agents `explorer`, `ui-designer`, `worker` | sim (plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | arquivos de papel (`skills/pota-work/roles/`) que o orchestrator coloca no início do prompt de dispatch, pois um plugin do Codex nao pode registrar agents | sim (`agents/` no plugin) |
-| Painel DAG | painel mod, aberto com o comando mod `/dag` | MCP App (servidor `pota-dag`), aberta com `$dag` | MCP App (servidor `pota-dag`), aberta com `/dag` |
+| Painel DAG | painel mod, aberto com o comando mod `/dag` | MCP App (servidor `pota-dag`), aberta com `$pota-dag` | MCP App (servidor `pota-dag`), aberta com `/pota-dag` |
 
 Os nomes de agent de `invoke_subagent` no Antigravity e a abordagem de arquivos de papel do Codex ainda nao foram executados numa sessao real; so se verificou que `agy plugin validate` processa os três agents.
 
@@ -203,7 +203,7 @@ Abaixo, `pota <command>` significa `node "<pluginRoot>/scripts/pota.mjs" <comman
 - `pota-plan`: cria um decision-complete plan em `docs/plan/`.
 - `pota-work`: executa o proximo module task no `PLAN.md` atual com dois verification gates.
 - `pota-review`: revisa completed tasks contra plan, memory e evidence.
-- `dag`: apenas abre o [painel DAG](#dag-panel); nunca planeja, edita nem altera o goal state.
+- `pota-dag`: apenas abre o [painel DAG](#dag-panel); nunca planeja, edita nem altera o goal state.
 
 O Pota escreve só sob `POTA_HOME` (padrão `~/.pota`) e nunca dentro da sua cópia do plugin. O Codex vincula a aprovação dos hooks ao conteúdo do plugin, então uma cópia que se alterasse perderia a aprovação. Os arquivos de plugin de um host só são instalados, atualizados e removidos pelos próprios comandos de plugin do host.
 
@@ -260,7 +260,7 @@ Exige um Claude Code com suporte a mods (escrito para a API de mods do Claude Co
 ### Antigravity and Codex / ChatGPT Desktop (MCP App)
 
 - O servidor `pota-dag` é registrado pelo plugin (Antigravity: `mcp_config.json` da raiz; Codex / ChatGPT Desktop: `.codex-plugin/mcp.json`) e executa `scripts/pota-dag-mcp.mjs` via stdio, sem dependências.
-- O agente chama a ferramenta `open_pota_dag` logo após `goal start` e quando retoma um goal ativo. Para abrir o painel você mesmo, use a skill `dag`: `/dag` no Antigravity, `$dag` no Codex (um plugin do Codex não pode registrar um slash command). O Antigravity também oferece o painel como uma entrada da barra lateral e como um painel auxiliar.
+- O agente chama a ferramenta `open_pota_dag` logo após `goal start` e quando retoma um goal ativo. Para abrir o painel você mesmo, use a skill `pota-dag`: `/pota-dag` no Antigravity, `$pota-dag` no Codex (um plugin do Codex não pode registrar um slash command). O Antigravity também oferece o painel como uma entrada da barra lateral e como um painel auxiliar.
 - `open_pota_dag` devolve ao modelo só um pequeno resumo; o painel carrega os seus dados por conta própria. Os controles de pausar, retomar e de gate só funcionam em workspaces que os hooks do Pota registraram como ativos recentemente (`~/.pota/hosts/antigravity-dag/workspaces.json`).
 - O inspetor pode enviar à conversa uma mensagem de acompanhamento que pede ao agente para revisar uma task.
 - Se o servidor estiver fora do ar no Antigravity, o agente executa `node "<pluginRoot>/scripts/pota-dag-mcp.mjs" ensure` e tenta de novo uma vez; um painel indisponível nunca bloqueia o trabalho.
@@ -274,7 +274,7 @@ O Pota suporta a CLI do Antigravity (`agy`); o IDE do Antigravity não é suport
 - `PostToolUse` em `write_to_file`, `replace_file_content` e `multi_replace_file_content` executa o comment checker e o lembrete do goal; o resultado entra no próximo `PreInvocation`.
 - `Stop` mantém o agente trabalhando enquanto o goal ativo tiver uma task inacabada. Não há `SubagentStop`.
 
-As skills são chamadas como `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory` e `/dag`; workflows não fazem parte dos plugins do Antigravity. O `mcp_config.json` da raiz registra o servidor MCP `pota-dag` para o [painel DAG](#dag-panel). O adaptador segue a documentação de hooks do Antigravity; o seu comportamento numa sessão real do `agy` ainda não foi verificado.
+As skills são chamadas como `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory` e `/pota-dag`; workflows não fazem parte dos plugins do Antigravity. O `mcp_config.json` da raiz registra o servidor MCP `pota-dag` para o [painel DAG](#dag-panel). O adaptador segue a documentação de hooks do Antigravity; o seu comportamento numa sessão real do `agy` ainda não foi verificado.
 
 ## Locale Policy
 

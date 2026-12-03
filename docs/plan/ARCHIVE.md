@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [결함 판정을 프롬프트 캡슐에 싣기와 도구 만들기, Pota 2.6.3 릴리스](triage-in-capsule.md): 판정 한 줄을 idle 캡슐에, 다시 쓸 조회·없는 지정 도구는 만들기.
 - [같은 규칙 함께 고치기와 스크립트 활용, Pota 2.6.2 릴리스](same-rule-fix-and-scripts.md): 같은 규칙 위반은 함께 수정, 데이터 판단은 스크립트로.
 - [지시의 사실 전제 확인, Pota 2.6.1 릴리스](verify-premise.md): 리포트·지시의 사실 주장을 규칙·테스트·로그·데이터로 확인.
 - [결함 판정과 가벼운 경로 정리, Pota 2.6.0 릴리스](defect-triage-exits.md): main 모델 게이트 Heavy 한정, 결함 판정 문구, `goal cancel --reason` 출구, foreign 캡슐 완화.
