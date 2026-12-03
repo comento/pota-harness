@@ -35,7 +35,10 @@ Paths: scripts/pota-model-tier.mjs, scripts/pota-model-ceiling.mjs, skills/pota-
 - Heavy effort 게이트: 배정된 Heavy task가 effort 없음, `not-applied`, `inherited`이면 `goal task --status completed`와 `goal finish`를 거부한다. 우회는 두 명령 모두 `--allow-inherited-effort <reason>`이다. Light와 미배정(main 직접) task는 검사하지 않는다. 출처: `pota-goal-operations.mjs:207-214`, `pota-goal-operations-evidence.mjs`, `test/goal-effort.test.mjs` 77·101·127행.
 - 설계 게이트:
   - `kind: "design"` task는 `--model-source host-option`으로 기록된 strongest 값이어야 완료된다. `--host`를 주면 그 호스트의 값만, 생략하면 세 값 중 하나를 허용한다. Antigravity(`--host antigravity` 또는 `--host` 생략 시 Antigravity 분류)에서는 `pro`뿐 아니라 `classifyModel(model, "antigravity")?.tier`가 요구 floor(상한 없으면 `strongest`=`gemini-4-carbon*`·`gemini-4-argon*`, 상한 `stronger`이면 `stronger` 이상)에 도달한 Antigravity 모델도 통과한다(`--host claude-code`와 `--host codex`는 기존 정확 일치 유지).
-  - 배정된 Heavy task는 goal 안에 완료된 design task가 있어야 완료된다.
+  - 배정된 Heavy task는 goal 안에 완료된 design task가 있어야 완료된다. 2.12.2부터 두 경우를 더 인정한다. 출처: `precedesDesign`, `designSourcePlan`, `planHasCompletedDesign`, `test/goal-effort.test.mjs`.
+    - 설계보다 먼저 끝나야 하는 task(`triageDecision`이 필요한 task, 끝나지 않은 design task가 의존하는 task)는 검사하지 않는다.
+    - 계획의 `Design source: docs/plan/<이전 계획>.md`가 이 저장소의 goal 이력에서 design task와 함께 완료된 계획이면 통과한다. 다른 저장소의 설계, API 명세, 커밋 되돌리기는 기록이 없어 우회를 쓴다.
+    - 근거: 45일 동안 다른 저장소 세션 6개에서 우회가 30회 쓰였고 사유 대부분이 이 두 경우와 검증·되돌리기였다.
   - 둘 다 `--allow-no-design-model <reason>`으로 우회한다.
   - 출처: `pota-goal-operations.mjs:216-233`, `test/goal-effort.test.mjs` 248·279·450·474행.
 - 경고(차단 아님):

@@ -401,6 +401,57 @@ test("plan index places unindexed plans by checkbox status and reports the place
   });
 });
 
+test("plan index moves finished plans from Active to Completed verbatim and leaves every other line", async () => {
+  for (const eol of ["\n", "\r\n"]) {
+    await withRoot(async (root, home) => {
+      const text = (lines) => lines.join(eol);
+      await writeFiles(root, {
+        "PLAN.md": text([
+          "# PLAN", "", "## Active Plans", "",
+          "- [done](docs/plan/done.md): my own wording", "  - a nested note",
+          "- [wip](docs/plan/wip.md): Work",
+          "- docs/plan/multi.md with docs/plan/done2.md",
+          "- [nobox](docs/plan/nobox.md): No boxes", "",
+          "## Completed Plans", "", "A section note.", "", "- [old](docs/plan/old.md): Old work", "",
+        ]),
+        "docs/plan/done.md": "# Plan: Done\n\n- [x] Planned\n- [x] Goal completed\n",
+        "docs/plan/wip.md": "# Plan: Wip\n\n- [x] Planned\n- [ ] Goal completed\n",
+        "docs/plan/multi.md": "# Plan: Multi\n\n- [x] Planned\n",
+        "docs/plan/done2.md": "# Plan: Done 2\n\n- [x] Planned\n",
+        "docs/plan/nobox.md": "# Plan: No boxes\n",
+        "docs/plan/old.md": "# Plan: Old\n\n- [x] Planned\n",
+      });
+      const check = cli(["plan", "check", "--strict", "--root", root], { home });
+      assert.equal(check.status, 1);
+      assert.deepEqual(JSON.parse(check.stdout).warnings.map((warning) => warning.code), ["completed-active"]);
+
+      const report = JSON.parse(cli(["plan", "index", "--root", root], { home }).stdout);
+      assert.deepEqual(report.moved, ["done"]);
+      assert.deepEqual(report.warnings, []);
+      assert.equal(await readFile(join(root, "PLAN.md"), "utf8"), text([
+        "# PLAN", "", "## Active Plans", "",
+        "- [wip](docs/plan/wip.md): Work",
+        "- docs/plan/multi.md with docs/plan/done2.md",
+        "- [nobox](docs/plan/nobox.md): No boxes", "",
+        "## Completed Plans", "", "A section note.", "",
+        "- [done](docs/plan/done.md): my own wording", "  - a nested note",
+        "- [old](docs/plan/old.md): Old work", "",
+      ]));
+      assert.equal(JSON.parse(cli(["plan", "index", "--root", root], { home }).stdout).changed, false);
+    });
+  }
+  // Moving the only active plan leaves one blank line, not a growing gap.
+  await withRoot(async (root, home) => {
+    await writeFiles(root, {
+      "PLAN.md": "# PLAN\n\n## Active Plans\n\n- [done](docs/plan/done.md): Done\n\n## Completed Plans\n",
+      "docs/plan/done.md": "# Plan: Done\n\n- [x] Planned\n",
+    });
+    cli(["plan", "index", "--root", root], { home });
+    assert.equal(await readFile(join(root, "PLAN.md"), "utf8"),
+      "# PLAN\n\n## Active Plans\n\n## Completed Plans\n\n- [done](docs/plan/done.md): Done\n");
+  });
+});
+
 test("plan index --archive moves entries beyond 20 and the legacy Planning Rules section verbatim to docs/plan/ARCHIVE.md", async () => {
   await withRoot(async (root, home) => {
     await writeFiles(root, { "PLAN.md": overflowingPlan(), ...completedPlanFiles(23) });
@@ -439,7 +490,7 @@ test("plan index --archive moves entries beyond 20 and the legacy Planning Rules
   });
 });
 
-test("plan index without --archive never moves or deletes existing lines", async () => {
+test("plan index without --archive never archives or deletes existing lines", async () => {
   await withRoot(async (root, home) => {
     const before = overflowingPlan();
     await writeFiles(root, {

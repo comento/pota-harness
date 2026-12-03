@@ -8,9 +8,9 @@ import {
 import {
   MODEL_TIER_BY_HOST, classifyModel, effectiveModel, effectiveTier, isAtOrAboveTier, modelsAtOrAbove, validCeiling,
 } from "./pota-model-tier.mjs";
-import { recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
+import { planHasCompletedDesign, recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
 import {
-  REPLAN_STEER_VALUES, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, validSteerKind,
+  REPLAN_STEER_VALUES, designSourcePlan, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, validSteerKind,
   writeSteeringEntriesUnlocked,
 } from "./pota-goal-steering.mjs";
 import {
@@ -183,7 +183,7 @@ export async function setTaskStatus(rootOrOptions = {}, maybeOptions) {
       if (normalizedWaiver !== null) task.effortWaiver = normalizedWaiver;
       if (normalizedDesignWaiver !== null) task.designWaiver = normalizedDesignWaiver;
       ensureHeavyEffortApplied(task);
-      ensureHeavyDesignRecorded(state, task, ceiling);
+      await ensureHeavyDesignRecorded(state, task, { root, ceiling });
       if (normalizedBriefWaiver === null && task.requiredEvidence.includes("triageDecision")) {
         const message = requestBriefGateError(root, state.goal.planId, task.id);
         if (message) throw new Error(message);
@@ -287,8 +287,9 @@ function ensureHeavyEffortApplied(task) {
 
 // A kind "design" task must record the strongest-tier model it was dispatched with (host-option); under a model
 // ceiling the ceiling tier's model or any higher one passes. Any other assigned Heavy task needs a completed design task
-// in the goal. A designWaiver reason bypasses both; Light and unassigned tasks are not checked.
-function ensureHeavyDesignRecorded(state, task, ceiling = null) {
+// in the goal, or a plan whose "Design source" names a plan this repository completed with a design task. Tasks that
+// must finish before the design are exempt. A designWaiver reason bypasses both; Light and unassigned tasks are not checked.
+async function ensureHeavyDesignRecorded(state, task, { root, ceiling = null }) {
   if (task.designWaiver) return;
   if (task.kind === "design") {
     // The host is declared, never guessed; without it any supported host's value passes.
@@ -308,7 +309,26 @@ function ensureHeavyDesignRecorded(state, task, ceiling = null) {
   }
   if (task.route !== "heavy" || !task.assignedAgentId) return;
   if (state.tasks.some((item) => item.kind === "design" && item.status === "completed")) return;
-  throw new Error(`Heavy task ${task.id} assigned to ${task.assignedAgentId} has no completed design task; add a kind "design" task with goal replan, complete it with goal assign <design-task> --model <value> --model-source host-option, or complete with --allow-no-design-model <reason>`);
+  if (precedesDesign(state.tasks, task)) return;
+  const source = designSourcePlan(root, state.goal.planId);
+  if (source !== null && await planHasCompletedDesign(root, source)) return;
+  throw new Error(`Heavy task ${task.id} assigned to ${task.assignedAgentId} has no completed design task; add a kind "design" task with goal replan, complete it with goal assign <design-task> --model <value> --model-source host-option, name the earlier plan that holds the design in this plan ("Design source: docs/plan/<topic>.md"${source === null ? "" : `; no completed goal with a design task is recorded for ${source}`}), or complete with --allow-no-design-model <reason>`);
+}
+
+// Triage, and any task an unfinished design task depends on, cannot wait for that design.
+function precedesDesign(tasks, task) {
+  if (task.requiredEvidence.includes("triageDecision")) return true;
+  const byId = new Map(tasks.map((item) => [item.id, item]));
+  const queue = tasks.filter((item) => item.kind === "design" && item.status !== "completed").flatMap((item) => item.dependsOn);
+  const seen = new Set();
+  while (queue.length > 0) {
+    const id = queue.pop();
+    if (id === task.id) return true;
+    if (seen.has(id)) continue;
+    seen.add(id);
+    queue.push(...(byId.get(id)?.dependsOn ?? []));
+  }
+  return false;
 }
 
 const ceilingNote = (ceiling) => (ceiling ? ` (model ceiling ${ceiling})` : "");
