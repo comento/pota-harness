@@ -210,6 +210,14 @@ async function readRepositoryHistory(root) {
   return { records: [...byGoal.values()], skippedLines };
 }
 
+// True when a goal of this repository completed the plan with a design task in its roadmap.
+export async function planHasCompletedDesign(root, planId) {
+  const normalize = (value) => String(value).replace(/\\/g, "/").replace(/^\.\//, "");
+  const { records } = await readRepositoryHistory(root);
+  return records.some((record) => record.status === "completed"
+    && normalize(record.planId) === normalize(planId) && count(record.tasks?.design) > 0);
+}
+
 export function validHistoryLimit(value) {
   if (value === undefined || value === null) return null;
   const text = String(value);
