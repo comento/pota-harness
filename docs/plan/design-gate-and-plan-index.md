@@ -87,8 +87,22 @@
 
 - Required evidence records: `endState`
 
+## Learnings
+
+- 우회 플래그의 사유를 모아 읽으면 게이트가 어디서 잘못 걸리는지 바로 드러난다. 횟수는 세션 fork 때문에 두 배로 세어졌으므로 `tool_use` id로 중복을 없앤 뒤 판단했다.
+- GitHub 이벤트 구독(`gh event listen`)은 이 계정에서 403이고, 이 저장소는 자동 병합이 꺼져 있다(관리자 권한 없음). CI 통과를 확인하고 head를 고정해 직접 병합한다.
+- Memory promotion: `docs/memory/delegation-model-routing.md`(설계 게이트), `docs/memory/hook-context.md`(`plan index` 이동), `docs/memory/release-process.md`(병합 제약).
+
+## Evidence
+
+- `design-gate`, `plan-index`, `docs-version`: goal 영수증. `npm run check` 643개 통과, `claude plugin validate .` 통과. 새 색인 테스트는 수정 전 코드에서 실패했다.
+- 실제 CLI: 설계 task가 있는 goal을 끝낸 뒤 후속 goal에서 `Design source` 없이는 거부(exit 1), 있으면 우회 없이 통과(exit 0).
+- 다른 저장소 9곳에서 `plan index --dry-run`: 옮길 계획 6개, 모두 goal 이력에서 completed.
+- 병합: dev PR comento/pota-harness#72(`df016da`), main PR comento/pota-harness#73(`751a4f9`, 태그 `v2.12.2`). 두 PR 모두 CI 8개 통과.
+- 설치본: Claude Code(user) 2.12.1→2.12.2, Antigravity 2.12.2. 두 설치본 `pota doctor` 실패 없음.
+
 ## Status
 
 - [x] Planned
-- [ ] Implemented
-- [ ] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
+- [x] Implemented
+- [x] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
