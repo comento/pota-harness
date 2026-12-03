@@ -96,6 +96,20 @@ export function readPotaPlanText(root, planId) {
   return text !== null && isPotaPlan(planId, text) ? text : null;
 }
 
+// The earlier plan named by the plan's "Design source: docs/plan/<topic>.md" line, or null.
+export function designSourcePlan(root, planId) {
+  const text = readPotaPlanText(root, planId);
+  if (text === null) return null;
+  let inFence = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) inFence = !inFence;
+    if (inFence) continue;
+    const match = line.match(/^\s*(?:[-*]\s+)?Design source\s*:\s*`?(?:\.\/)?([^\s`<>]+\.md)`?/);
+    if (match) return match[1];
+  }
+  return null;
+}
+
 export function missingRequestBriefLabels(text) {
   const lines = requestBriefLines(text);
   return REQUEST_BRIEF_LABELS.filter((label) => !labelFilled(lines, labelPattern(label)));

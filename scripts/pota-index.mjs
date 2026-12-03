@@ -241,7 +241,7 @@ export async function checkIndex(root, kind, { strict = false } = {}) {
 
 export async function updateIndex(root, kind, { dryRun = false, archive = false, ko = false, strict = false } = {}) {
   const snapshot = await gather(root, kind);
-  const changes = { changed: false, dryRun, added: [], updated: [], removedPlaceholders: 0, archived: 0, movedSections: [], placed: {} };
+  const changes = { changed: false, dryRun, added: [], updated: [], removedPlaceholders: 0, archived: 0, movedSections: [], placed: {}, moved: [] };
   if (snapshot.blocked) return { ...finishReport(snapshot, blockedAnalysis(snapshot), strict), ...changes };
 
   let indexText = snapshot.indexText;
@@ -260,7 +260,7 @@ export async function updateIndex(root, kind, { dryRun = false, archive = false,
         `${path} has an unclosed code fence at the insertion point; close the fence, then rerun pota ${kind} index`);
       indexText = snapshot.indexText;
       archiveText = snapshot.archiveText;
-      Object.assign(changes, { added: [], updated: [], removedPlaceholders: 0, archived: 0, movedSections: [], placed: {} });
+      Object.assign(changes, { added: [], updated: [], removedPlaceholders: 0, archived: 0, movedSections: [], placed: {}, moved: [] });
     }
   }
 
@@ -317,9 +317,9 @@ async function applyIndexChanges(snapshot, kind, indexText, archiveText, archive
     }
     insertIntoSection(lines, SECTIONS.domain, added, { eol });
   }
-  if (kind === "plan" && missing.length > 0) {
+  if (kind === "plan") {
     const active = [];
-    const completed = [];
+    const completed = takeFinishedPlans(lines, snapshot.finishedPlans, changes);
     for (const file of missing) {
       const plan = describePlan(await readCapped(file.absolute, INDEX_LIMITS.indexBytes), file.name);
       const line = entryLine(kind, file.name, clipEntrySummary(kind, file.name, plan.title));
@@ -415,6 +415,7 @@ async function gather(root, kind) {
     notePaths: new Map(),
     indexText: null,
     archiveText: null,
+    finishedPlans: new Set(),
   };
 
   const directory = await inspectPath(workspaceRoot, spec.directory, "directory");
@@ -448,6 +449,13 @@ async function gather(root, kind) {
     snapshot.fileCount = scan.fileCount;
     snapshot.errors.push(...scan.errors);
     snapshot.warnings.push(...scan.warnings);
+  }
+  if (kind === "plan" && snapshot.indexText !== null) {
+    const listed = new Set(activePlanItems(snapshot.indexText.split("\n")).map((item) => item.name));
+    for (const file of snapshot.files.filter((item) => listed.has(item.name))) {
+      const plan = describePlan(await readCapped(file.absolute, INDEX_LIMITS.indexBytes), file.name);
+      if (plan.completed) snapshot.finishedPlans.add(file.name);
+    }
   }
   if (kind === "memory") {
     for (const file of snapshot.files) {
@@ -580,6 +588,11 @@ function analyze(snapshot, indexText, archiveText) {
   }
   if (kind === "plan") {
     const lines = indexText.split("\n");
+    for (const item of activePlanItems(lines)) {
+      if (!snapshot.finishedPlans.has(item.name)) continue;
+      warnings.push(issue("completed-active", spec.index,
+        `${spec.index} line ${item.start + 1} lists ${item.name} under ## ${SECTIONS.active} but its checkboxes are all checked; run pota plan index`));
+    }
     const completed = sectionRange(lines, SECTIONS.completed);
     const items = completed ? topListItems(lines, completed).length : 0;
     if (items > INDEX_LIMITS.completedKeep) {
@@ -617,6 +630,28 @@ function expectedMemorySummary(snapshot, name) {
   const note = snapshot.notes.get(name);
   if (note?.source !== "summary") return null;
   return clipEntrySummary("memory", name, note.raw);
+}
+
+// Top-level items of ## Active Plans that name exactly one plan; an item with more references is the user's prose.
+function activePlanItems(lines) {
+  const range = sectionRange(lines, SECTIONS.active);
+  if (!range) return [];
+  return topListItems(lines, range).flatMap((item) => {
+    const references = lines.slice(item.start, item.end + 1).flatMap((line) => lineReferences(stripCarriageReturn(line)));
+    return references.length === 1 && references[0].kind === "plan" ? [{ ...item, name: references[0].name }] : [];
+  });
+}
+
+// Removes finished plans from ## Active Plans and returns their lines verbatim for ## Completed Plans.
+function takeFinishedPlans(lines, finished, changes) {
+  const items = activePlanItems(lines).filter((item) => finished.has(item.name));
+  const taken = items.flatMap((item) => lines.slice(item.start, item.end + 1).map(stripCarriageReturn));
+  for (const item of items.reverse()) {
+    lines.splice(item.start, item.end - item.start + 1);
+    if (item.start > 0 && item.start < lines.length && isBlank(lines[item.start - 1]) && isBlank(lines[item.start])) lines.splice(item.start, 1);
+    changes.moved.unshift(item.name);
+  }
+  return taken;
 }
 
 function moveToArchive(lines, archiveText, eol) {

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { spawnSync } from "node:child_process";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
@@ -17,6 +17,7 @@ import {
   setTaskStatus,
   startGoal,
 } from "../scripts/pota-goal.mjs";
+import { writeGoalHistoryRecordUnlocked } from "../scripts/pota-goal-history.mjs";
 import { runStateResult } from "../scripts/pota-state.mjs";
 import { STRONGEST_MODEL_BY_HOST } from "../scripts/pota-goal-state-validation.mjs";
 
@@ -332,6 +333,71 @@ test("an assigned Heavy task needs a completed design task or a waiver; Light an
     await startGoal({ root, goal: "Unassigned Heavy", planId: "docs/plan/design.md", evidencePolicy: "declared", tasks: [{ id: "heavy", title: "Heavy", route: "heavy" }] });
     await recordTaskEvidence(root, "heavy");
     assert.equal(task(await setTaskStatus({ root, taskId: "heavy", status: "completed" }), "heavy").status, "completed");
+  });
+});
+
+test("the design gate skips tasks that must finish before the design task", async () => {
+  await withTempRoot(async (root) => {
+    await startGoal({
+      root, goal: "Upstream", planId: "docs/plan/design.md", evidencePolicy: "declared",
+      tasks: [
+        { id: "audit", title: "Read-only audit", route: "heavy", dependsOn: [] },
+        { id: "inputs", title: "Collect inputs", route: "heavy", dependsOn: ["audit"] },
+        { id: "design", title: "Design", route: "heavy", kind: "design", dependsOn: ["inputs"] },
+      ],
+    });
+    for (const id of ["audit", "inputs"]) {
+      await assignTask({ root, taskId: id, agentId: `${id}-1`, effort: "high" });
+      await recordTaskEvidence(root, id);
+      assert.equal(task(await setTaskStatus({ root, taskId: id, status: "completed" }), id).status, "completed", id);
+    }
+  });
+  await withTempRoot(async (root) => {
+    await startGoal({
+      root, goal: "Triage", planId: "plan-triage", evidencePolicy: "declared",
+      tasks: [{ id: "triage-plan", title: "Triage", route: "heavy", requiredEvidence: ["planArtifact", "triageDecision"] }, { id: "build", title: "Build", route: "heavy" }],
+    });
+    await assignTask({ root, taskId: "triage-plan", agentId: "planner-1", effort: "high" });
+    for (const kind of ["planArtifact", "triageDecision"]) {
+      await recordReceipt({ root, taskId: "triage-plan", kind, command: `verify ${kind}`, exitCode: 0 });
+    }
+    const done = await setTaskStatus({ root, taskId: "triage-plan", status: "completed", mainModelGate: false });
+    assert.equal(task(done, "triage-plan").status, "completed");
+  });
+});
+
+test("a follow-up goal passes the design gate only when its plan's Design source names a plan completed with a design task", async () => {
+  await withTempRoot(async (root) => {
+    await mkdir(join(root, "docs/plan"), { recursive: true });
+    const plan = (source) => writeFile(join(root, "docs/plan/next.md"), `# Plan: Next\n\n${source}\n`);
+    const record = (goalId, planId, design, status = "completed") => writeGoalHistoryRecordUnlocked(root, {
+      schemaVersion: 1, goalId, planId, status, endedAt: "2026-12-01T00:00:00.000Z", tasks: { total: 2, design },
+    });
+    await startGoal({
+      root, goal: "Follow-up", planId: "docs/plan/next.md", evidencePolicy: "declared",
+      tasks: [{ id: "heavy", title: "Build", route: "heavy" }],
+    });
+    await record("goal-designed", "docs/plan/first.md", 1);
+    await record("goal-plain", "docs/plan/plain.md", 0);
+    await record("goal-cancelled", "docs/plan/cancelled.md", 1, "cancelled");
+    await assignTask({ root, taskId: "heavy", agentId: "worker-1", effort: "high" });
+    await recordTaskEvidence(root, "heavy");
+    const complete = () => setTaskStatus({ root, taskId: "heavy", status: "completed" });
+    for (const source of [
+      "Related completed plans: docs/plan/first.md",
+      "- Design source: <docs/plan/<topic>.md | none>",
+      "- Design source: none",
+      "- Design source: docs/plan/plain.md",
+      "- Design source: docs/plan/cancelled.md",
+      "- Design source: docs/plan/unknown.md",
+      "```\n- Design source: docs/plan/first.md\n```",
+    ]) {
+      await plan(source);
+      await assert.rejects(complete(), /has no completed design task.*Design source/, source);
+    }
+    await plan("- Design source: `docs/plan/first.md`");
+    assert.equal(task(await complete(), "heavy").status, "completed");
+    assert.equal(task(await readGoalState({ root }), "heavy").designWaiver, null);
   });
 });
 

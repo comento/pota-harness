@@ -4,11 +4,7 @@
 
 ## Active Plans
 
-- [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
-
-
-
-
+- [design-gate-and-plan-index](docs/plan/design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동
 
 ## Superseded Plans
 
@@ -16,6 +12,9 @@
 
 ## Completed Plans
 
+최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
+
+- [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
 - [closing-report-and-eval-gaps](docs/plan/closing-report-and-eval-gaps.md): 재현 경로≠원인 규칙, 완료 보고 규칙, 비코드 과제·판정 수정, sonnet 확인, `2.12.0` 릴리스
 - [noncode-verification-and-loop-check](docs/plan/noncode-verification-and-loop-check.md): 비코드 작업의 확인 방법과 반복 처리 규칙, goal 없는 Stop 문장은 측정 뒤 제외, `2.12.0` 릴리스
 - [dormant-followups](docs/plan/dormant-followups.md): 계획 경로·측정 도구·긴 루프 측정·미확인 Stop 문장·지연 내려받기·hook 감지 확대·doctor 표시·저장소 밖 한 줄 생략, `2.12.0` 릴리스
@@ -32,9 +31,6 @@
 - [pota-consult-mode](docs/plan/pota-consult-mode.md): 넓은 트리거 컨설팅 모드(`pota-consult`)와 플랜→설계→구현→검증 연결 규격 구현
 - [plugin-auto-update](docs/plan/plugin-auto-update.md): Claude Code·Codex·Antigravity 3호스트 플러그인 자동 업데이트 구현
 - [end-state-delivery](docs/plan/end-state-delivery.md): 요청한 끝 지점까지 가기와 닫기 규칙, Pota 2.6.4 릴리스
-최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
-
 - [결함 판정을 프롬프트 캡슐에 싣기와 도구 만들기, Pota 2.6.3 릴리스](docs/plan/triage-in-capsule.md): 판정 한 줄을 idle 캡슐에, 다시 쓸 조회·없는 지정 도구는 만들기.
 - [같은 규칙 함께 고치기와 스크립트 활용, Pota 2.6.2 릴리스](docs/plan/same-rule-fix-and-scripts.md): 같은 규칙 위반은 함께 수정, 데이터 판단은 스크립트로.
 - [지시의 사실 전제 확인, Pota 2.6.1 릴리스](docs/plan/verify-premise.md): 리포트·지시의 사실 주장을 규칙·테스트·로그·데이터로 확인.
-- [결함 판정과 가벼운 경로 정리, Pota 2.6.0 릴리스](docs/plan/defect-triage-exits.md): main 모델 게이트 Heavy 한정, 결함 판정 문구, `goal cancel --reason` 출구, foreign 캡슐 완화.

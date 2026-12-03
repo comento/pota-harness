@@ -48,6 +48,7 @@ Describe the observable result.
 - `MEMORY.md`
 - `docs/memory/<domain>.md`
 - Related completed plans: <docs/plan/<topic>.md | none related>
+- Design source: <docs/plan/<topic>.md of the earlier plan whose Heavy design this work follows | none>
 
 ## Model Guidance
 

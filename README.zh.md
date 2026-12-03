@@ -177,7 +177,7 @@ harness 会在目标 repository root 创建并维护这些文件。
 - `docs/plan/ARCHIVE.md`: 按从新到旧保存 `pota plan index --archive` 从 `PLAN.md` 移出的较旧 completed 条目，并把 legacy `## Planning Rules` section 的正文放在 `## Legacy Planning Rules` 下。第一个 `## ` 标题之前的列表行仍视为已索引。
 - `~/.pota/projects/<project-id>/worktrees/<worktree-id>/history.jsonl`: 每个 completed 或 cancelled goal 一条摘要记录(每个 worktree 保留最新 200 条)，供 `goal stats --history` 读取。
 
-`## Completed Plans` 保持从新到旧排列。`pota plan index --archive` 保留前 20 条，把其余条目移到 `docs/plan/ARCHIVE.md` 且不删除任何内容；如果列表按从旧到新排列，被归档的会是最新的 plans。请先用 `--dry-run` 预览。现有 `MEMORY.md`/`PLAN.md` 无需迁移即可使用：`init` 不会重写已有文件，`check` 只以 warning 报告旧格式。
+`## Completed Plans` 保持从新到旧排列。`pota plan index` 会把复选框全部勾选的 plan 从 `## Active Plans` 移到 `## Completed Plans` 顶部。`pota plan index --archive` 保留前 20 条，把其余条目移到 `docs/plan/ARCHIVE.md` 且不删除任何内容；如果列表按从旧到新排列，被归档的会是最新的 plans。请先用 `--dry-run` 预览。现有 `MEMORY.md`/`PLAN.md` 无需迁移即可使用：`init` 不会重写已有文件，`check` 只以 warning 报告旧格式。
 
 在 `SessionStart`，hook 会告诉 agent 有哪些 memory notes(name 和 `Summary:`，列表过长时改为只列 name 的一行)；没有 active goal 时，还会添加一行 plan 索引摘要(plan 数量、active plans、最近 completed plans，以及存在时的 `docs/plan/ARCHIVE.md`)。存在 active、paused、blocked 或其他 session 拥有的 goal 时，只附加 memory 列表，其他 session 的 capsule 绝不显示 plan 名称。没有 goal 时的 `UserPromptSubmit` 只附加固定的一行(约 210 个字符)，并且不读取磁盘；在 Git repository 之外不附加任何内容。session start 的指引还包括没有 test 可运行的工作的确认方法(与源数据核对数量并重读样本)以及重复处理的规则(输出与其他项不同的项不交给用户，而是查到该项及其原因)。它还要求在最终报告前完成请求仍然需要且 tool 能做的工作，只把需要用户决定或缺少 access 的事项列为剩余工作。`goal finish` 也会输出同样的提示。完整规则在 `SessionStart` 时附加一次，compaction 或 resume 后 host 重新运行 `SessionStart` 时会再次附加。hook 只读取索引文件和目录列表，不读取 note 正文，也不写入任何内容；没有 notes 和 plans 的 repository，hook 输出与以前相同。
 

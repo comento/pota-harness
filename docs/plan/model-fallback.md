@@ -89,10 +89,10 @@
 
 - `fallback`: `node --test test/model-fallback.test.mjs test/model-ceiling.test.mjs`, `node --test test/main-model-gate.test.mjs test/goal-effort.test.mjs test/plugin-manifests.test.mjs test/doctor.test.mjs test/cli-contract-hardening.test.mjs` 영수증. `claude plugin validate .` 통과.
 - 실제 hook 경로: `claude -p --model haiku --plugin-dir <이 트리 사본> --include-hook-events`에서 `PostToolUseFailure:Agent` hook이 실행되고 `exit_code 0`, 출력 `{}`(한도 오류 아님), 기록 파일 없음.
-- `deliver`: `npm run check`, 릴리스 PR·태그·설치본 버전은 아래 릴리스 결과에 적는다.
+- `deliver`: dev PR comento/pota-harness#69(병합 `0145fa9`), main PR comento/pota-harness#70(병합 `2ae42f6`, 태그 `v2.12.1`), 두 PR 모두 CI 8개 job 통과. `dev`를 `2ae42f6`으로 맞췄다. 이 컴퓨터의 Claude Code(user) 2.12.0→2.12.1, Antigravity 2.12.1, 두 설치본 `pota doctor` 실패 없음·`model-fallback: none`. Claude 설치본의 `hooks/hooks.json`에 `PostToolUseFailure`가 있다.
 
 ## Status
 
 - [x] Planned
 - [x] Implemented
-- [ ] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
+- [x] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
