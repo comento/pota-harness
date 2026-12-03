@@ -337,6 +337,30 @@ test("an ended goal's pane still follows the session to a root with a live goal 
   await terminal.unmount();
 });
 
+for (const [name, taskEvidence, shown] of [
+  ["its recorded evidence", { a: { moduleAcceptance: 1 }, b: { moduleAcceptance: 1 }, c: { moduleAcceptance: 1 } }, /evidence: 1\/1/],
+  ["unknown evidence for an older history record", undefined, /evidence: unknown/],
+] as const) {
+  test(`an ended goal's stats tab shows ${name}`, async ($, on) => {
+    let main = PLAN;
+    const { clock } = engine(on, () => main, {
+      stats: () => JSON.stringify({ recent: [{ goalId: "goal-test", status: "completed", endedAt: NOW, taskEvidence }] }),
+    });
+    await $.session.start({ cwd: "/repo", surface: "terminal", isInteractive: true });
+    await runGoal($, clock, "start");
+    main = "null";
+    await $.command.run(dagCommand("refresh"));
+    await clock.advance(1_500);
+    await clock.settle();
+    await $.command.run(dagCommand("stats"));
+    await clock.settle();
+    const terminal = await $.ui.mount({ ...PANE, surface: "terminal" });
+    expect(await terminal.find({ type: "Text", text: shown })).toBeDefined();
+    expect(await terminal.find({ type: "Text", text: /evidence: 0\/1/ })).toBeUndefined();
+    await terminal.unmount();
+  });
+}
+
 test("a goal command whose directory is unknown does not hold the pane where the session left (R1)", async ($, on) => {
   let root = "/repo";
   const { world, clock } = engine(on, () => PLAN, { root: () => root, cwd: () => "/repo" });
