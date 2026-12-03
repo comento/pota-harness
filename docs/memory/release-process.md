@@ -24,6 +24,7 @@ Pota 릴리스. 2.0.0부터 배포본은 `main` 브랜치이고 npm에는 게시
 1. 기능 브랜치에서 플러그인 내용이 바뀌었으면 버전 표면 네 곳을 같이 올리고 `npm run check`를 통과시킨 뒤 커밋·push한다. Claude Code는 `plugin.json`의 버전 문자열이 바뀌어야 업데이트로 본다.
 2. 기능 브랜치 → `dev` PR. exact head의 CI가 통과하면 head SHA를 고정해 병합한다.
 3. `dev` → `main` PR도 같은 방식이다. `dev`·`main`은 PR 필수와 `check` 상태 검사로 보호된다(관리자 직접 push는 우회 경고가 남는다, `docs/plan/release-0.3.0.md`). **`main` 병합이 배포다**: Claude·Codex marketplace와 `agy plugin install <repo URL>`이 기본 브랜치 `main`을 읽는다(저장소는 public).
+   - 저장소의 `allow_auto_merge`가 꺼져 있고 작업 계정에 관리자 권한이 없으며 `gh event listen`은 403이다(2026-12-03). 자동 병합이나 병합 알림에 기대지 말고, 검사 8개(`host-validate`와 `check` 요약 포함)가 모두 성공한 것을 읽은 뒤 `gh pr merge <n> --merge --match-head-commit <sha>`로 병합한다. CI는 보통 2분 걸린다.
 4. 병합 커밋에 `v<version>` 태그를 단다(특정 버전에 고정하거나 되돌릴 때 쓴다).
 5. `hooks/codex.json`의 선언을 바꿨다면 릴리스 노트에 Codex hook 재승인을 적는다. Codex는 업데이트마다 재승인이 필요할 수 있다(내용 해시 신뢰, 소스 기준).
 6. 병합 뒤 확인(사용자가 요청한 경우에만 이 컴퓨터의 설치본을 바꾼다): `claude plugin marketplace update pota-harness && claude plugin update pota@pota-harness` 뒤 `claude plugin list --json`의 버전, `agy plugin install https://github.com/comento/pota-harness` 뒤 `agy plugin list`, 각 호스트에서 `node "<pluginRoot>/scripts/pota.mjs" doctor`. 격리해서 볼 때는 `CLAUDE_CONFIG_DIR`(Claude)와 `HOME`(agy)을 임시 경로로 둔다.
