@@ -77,6 +77,8 @@ Claude Code에서 `/dag`를 입력하면 DAG 패널이 열린다.
 - 화면 확인: 대화형 터미널에서 `/dag all`로 패널이 열리고, 이름이 겹치는 사본에서는 등록 실패 알림이 나왔다.
 - 설치 경로: 격리된 설정에서 2.12.3→2.12.4 업데이트와 `agy plugin install` 뒤 스킬 6개(`pota-dag` 포함).
 - 자동 열림: 업데이트된 앱에서 `goal start` 직후 패널이 열렸다. 코드 변경 없음.
+- 병합: dev PR comento/pota-harness#78(`2f467be`), main PR comento/pota-harness#79(`9833d34`, 태그 `v2.12.4`). 둘 다 CI 8개 통과.
+- 배포본: GitHub `main`에서 격리 설치한 2.12.4로 `/dag listed`를 확인했다.
 - Memory promotion: docs/memory/lifecycle-install.md
 - Rule candidates: none
 
