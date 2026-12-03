@@ -4,8 +4,6 @@
 
 ## Active Plans
 
-- [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code에서 `/dag`가 패널을 열지 못하는 문제
-
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -14,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스
 - [dag-final-evidence](docs/plan/dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스
 - [design-gate-and-plan-index](docs/plan/design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
 - [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
@@ -33,4 +32,3 @@
 - [pota-consult-mode](docs/plan/pota-consult-mode.md): 넓은 트리거 컨설팅 모드(`pota-consult`)와 플랜→설계→구현→검증 연결 규격 구현
 - [plugin-auto-update](docs/plan/plugin-auto-update.md): Claude Code·Codex·Antigravity 3호스트 플러그인 자동 업데이트 구현
 - [end-state-delivery](docs/plan/end-state-delivery.md): 요청한 끝 지점까지 가기와 닫기 규칙, Pota 2.6.4 릴리스
-- [결함 판정을 프롬프트 캡슐에 싣기와 도구 만들기, Pota 2.6.3 릴리스](docs/plan/triage-in-capsule.md): 판정 한 줄을 idle 캡슐에, 다시 쓸 조회·없는 지정 도구는 만들기.
