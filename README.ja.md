@@ -67,10 +67,10 @@ agy plugin install https://github.com/comento/pota-harness
 
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
-| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/dag` |
+| Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 同じ 5 つ(`/hooks` で承認した後) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop。SubagentStop なし |
 | Agents `explorer`, `ui-designer`, `worker` | あり(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)を orchestrator が dispatch prompt の先頭に入れる(Codex plugin は agent を登録できないため) | あり(plugin の `agents/`) |
-| DAG パネル | mod pane。mod コマンド `/dag` で開く | MCP App(`pota-dag` server)。`$dag` で開く | MCP App(`pota-dag` server)。`/dag` で開く |
+| DAG パネル | mod pane。mod コマンド `/dag` で開く | MCP App(`pota-dag` server)。`$pota-dag` で開く | MCP App(`pota-dag` server)。`/pota-dag` で開く |
 
 Antigravity の `invoke_subagent` での agent 名と Codex の role file 方式は、まだ実際の session で実行していません。確認したのは `agy plugin validate` が agent 3 つを処理することだけです。
 
@@ -203,7 +203,7 @@ root files は短く保ち、詳細は `docs/` に移すことで、agents が�
 - `pota-plan`: `docs/plan/` に decision-complete plan を作成します。
 - `pota-work`: 現在の `PLAN.md` の次の module task を実行し、2 つの verification gates を取得します。
 - `pota-review`: plan、memory、evidence に照らして completed tasks を review します。
-- `dag`: [DAG パネル](#dag-panel)を開くだけです。plan の作成、編集、goal state の変更は行いません。
+- `pota-dag`: [DAG パネル](#dag-panel)を開くだけです。plan の作成、編集、goal state の変更は行いません。
 
 Pota は `POTA_HOME`(既定 `~/.pota`)の下にだけ書き込み、自分の plugin copy の中には書き込みません。Codex は hook の承認を plugin の内容に結び付けるため、自分自身を変更した copy は承認を失います。host の plugin files は host 自身の plugin command だけが install・update・削除します。
 
@@ -260,7 +260,7 @@ mod 機能のある Claude Code が必要です(Claude Code 2.1.325 の mod API 
 ### Antigravity and Codex / ChatGPT Desktop (MCP App)
 
 - `pota-dag` server は plugin が登録し(Antigravity: root の `mcp_config.json`、Codex / ChatGPT Desktop: `.codex-plugin/mcp.json`)、依存なしで `scripts/pota-dag-mcp.mjs` を stdio で実行します。
-- agent は `goal start` の直後と active goal を再開するときに `open_pota_dag` ツールを呼び出します。自分でパネルを開くには `dag` skill を使います。Antigravity では `/dag`、Codex では `$dag` です(Codex plugin は slash command を登録できません)。Antigravity はパネルを sidebar の項目と補助 pane としても提供します。
+- agent は `goal start` の直後と active goal を再開するときに `open_pota_dag` ツールを呼び出します。自分でパネルを開くには `pota-dag` skill を使います。Antigravity では `/pota-dag`、Codex では `$pota-dag` です(Codex plugin は slash command を登録できません)。Antigravity はパネルを sidebar の項目と補助 pane としても提供します。
 - `open_pota_dag` が model に返すのは小さな要約だけで、パネルは data を自分で読み込みます。pause、resume、gate のコントロールは、Pota hooks が最近 active だったと記録した workspace(`~/.pota/hosts/antigravity-dag/workspaces.json`)でだけ動作します。
 - inspector は、agent に task の review を依頼する follow-up message を会話に送れます。
 - Antigravity で server が停止している場合、agent は `node "<pluginRoot>/scripts/pota-dag-mcp.mjs" ensure` を実行して一度だけ再試行します。パネルが使えなくても作業は妨げられません。
@@ -274,7 +274,7 @@ Pota は Antigravity CLI(`agy`)に対応し、Antigravity IDE には対応しま
 - `write_to_file`、`replace_file_content`、`multi_replace_file_content` の `PostToolUse` は comment checker と goal reminder を実行し、結果は次の `PreInvocation` で追加されます。
 - `Stop` は active goal に未完了の task があれば agent に作業を続けさせます。`SubagentStop` はありません。
 
-skills は `/pota-plan`、`/pota-work`、`/pota-review`、`/pota-memory`、`/dag` で呼び出します。workflows は Antigravity plugin の構成要素ではありません。root の `mcp_config.json` は [DAG パネル](#dag-panel)用の `pota-dag` MCP server を登録します。adapter は Antigravity の hook 文書に基づくもので、実際の `agy` session 内での動作はまだ確認していません。
+skills は `/pota-plan`、`/pota-work`、`/pota-review`、`/pota-memory`、`/pota-dag` で呼び出します。workflows は Antigravity plugin の構成要素ではありません。root の `mcp_config.json` は [DAG パネル](#dag-panel)用の `pota-dag` MCP server を登録します。adapter は Antigravity の hook 文書に基づくもので、実際の `agy` session 内での動作はまだ確認していません。
 
 ## Locale Policy
 

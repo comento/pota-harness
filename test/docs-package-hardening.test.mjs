@@ -7,7 +7,7 @@ const root = resolve(".");
 const read = (path) => readFile(resolve(root, path), "utf8");
 
 const expectedAgentNames = ["explorer", "ui-designer", "worker"];
-const expectedSkillNames = ["dag", "pota-consult", "pota-memory", "pota-plan", "pota-review", "pota-work"];
+const expectedSkillNames = ["pota-consult", "pota-dag", "pota-memory", "pota-plan", "pota-review", "pota-work"];
 
 test("the retired shell state runtime stays deleted", async () => {
   await assert.rejects(stat(resolve(root, "scripts/pota-state.sh")), { code: "ENOENT" });
@@ -26,12 +26,21 @@ test("plugin inventory covers three Claude agents, three Antigravity agents, and
   }
 });
 
-test("the dag skill only opens the Pota DAG panel and stays tiny", async () => {
-  const body = await read("skills/dag/SKILL.md");
-  assert.match(body, /^---\nname: dag\ndescription: [^\n]+\n---\n/);
+test("the pota-dag skill only opens the Pota DAG panel and stays tiny", async () => {
+  const body = await read("skills/pota-dag/SKILL.md");
+  assert.match(body, /^---\nname: pota-dag\ndescription: [^\n]+\n---\n/);
   assert.match(body, /open_pota_dag/);
   assert.match(body, /Claude Code[^\n]*`\/dag`/);
-  assert.ok(Buffer.byteLength(body) < 2000, "dag skill stays under 2,000 bytes");
+  assert.ok(Buffer.byteLength(body) < 2000, "pota-dag skill stays under 2,000 bytes");
+});
+
+test("no skill takes the name of the Claude mod command, or the engine refuses to register it", async () => {
+  const command = (await read("hooks/register.tsx")).match(/command\.register\(\{\s*name: "([^"]+)"/)?.[1];
+  assert.equal(command, "dag");
+  for (const skill of await readdir(resolve(root, "skills"))) {
+    assert.notEqual(skill, command);
+    assert.doesNotMatch(await read(`skills/${skill}/SKILL.md`), new RegExp(`^name: ["']?${command}["']?\\s*$`, "m"));
+  }
 });
 
 test("the pota-consult skill has valid frontmatter and stays under 9,000 bytes", async () => {

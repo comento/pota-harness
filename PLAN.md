@@ -4,6 +4,8 @@
 
 ## Active Plans
 
+- [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code에서 `/dag`가 패널을 열지 못하는 문제
+
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.

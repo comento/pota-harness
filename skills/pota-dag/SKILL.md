@@ -1,5 +1,5 @@
 ---
-name: dag
+name: pota-dag
 description: Open the Pota DAG panel through the pota-dag MCP tool open_pota_dag; never plans or edits.
 ---
 

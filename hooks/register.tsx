@@ -645,7 +645,12 @@ export const register: Register = on => {
         immediate: true,
       });
     } catch {
-      // Another plugin holds the name; the pane still opens after planning.
+      // A skill or command already answers to the name: say so, since `/dag` would run that one instead.
+      try {
+        $.ui.toast(messages(await localeOf($)).commandRefused);
+      } catch {
+        // No surface to show it on.
+      }
     }
     try {
       if ((await paneOf($)) !== undefined) {
