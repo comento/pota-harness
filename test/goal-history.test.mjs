@@ -27,7 +27,7 @@ const goalScript = resolve("scripts/pota-goal.mjs");
 const passArgv = [process.execPath, "-e", "process.exit(0)"];
 const recordKeys = [
   "createdAt", "durationMs", "efforts", "endedAt", "evidencePolicy", "goalId", "memoryPromotion", "models", "planId",
-  "receipts", "recordedBy", "revision", "schemaVersion", "status", "steering", "tasks", "title", "waivers", "worktreeId",
+  "receipts", "recordedBy", "revision", "schemaVersion", "status", "steering", "taskEvidence", "tasks", "title", "waivers", "worktreeId",
 ];
 const reminder = (planId) => `Pota memory: plan ${planId} has no "Memory promotion:" line. If this goal produced reusable repository knowledge, write it to docs/memory/<domain>.md and run pota memory index; otherwise record "Memory promotion: none: <reason>" in the plan.`;
 
@@ -62,6 +62,7 @@ test("completing a goal appends one history record inside the state lock before 
     assert.equal(record.evidencePolicy, "declared");
     assert.deepEqual(record.tasks, { total: 1, completed: 1, heavy: 0, light: 0, delegated: 0, design: 0 });
     assert.deepEqual(record.receipts, { total: 2, tool: 0, reruns: 0, byKind: { moduleAcceptance: 1, finalReview: 1 } });
+    assert.deepEqual(record.taskEvidence, { only: { moduleAcceptance: 1 } });
     assert.deepEqual(record.waivers, { effort: 0, design: 0 });
     assert.equal(record.memoryPromotion, "unknown");
     assert.equal(record.recordedBy, "transition");

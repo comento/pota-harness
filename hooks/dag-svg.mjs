@@ -81,7 +81,7 @@ const PULSE = (cx, cy, begin) => `<circle class="pulse" cx="${cx}" cy="${cy}" r=
 function progressText(node, lines, words, maxWidth, y) {
   const task = node.task;
   if (!lines.progress) return "";
-  if (node.state === "blocked" || task.requiredEvidence.length === 0 || textWidth(lines.progress, 11) > maxWidth) {
+  if (node.state === "blocked" || task.evidenceUnknown || task.requiredEvidence.length === 0 || textWidth(lines.progress, 11) > maxWidth) {
     return `<text class="pr" x="${TEXT_X}" y="${y}">${escapeXml(truncateText(lines.progress, maxWidth, 11))}</text>`;
   }
   const dots = task.requiredEvidence.map((kind) => (task.evidence.includes(kind) ? '<tspan class="on">●</tspan>' : '<tspan class="off">○</tspan>')).join("");

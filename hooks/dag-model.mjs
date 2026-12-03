@@ -18,7 +18,7 @@
  * @typedef {{
  *   id: string, title: string, status: TaskStatus, dependsOn: string[], assignedAgentId: string | null,
  *   route: "light" | "heavy" | null, kind: "design" | null, effort: string | null, model: string | null,
- *   effectiveModel: string | null, requiredEvidence: string[], evidence: string[], writeScope: string[] | null,
+ *   effectiveModel: string | null, requiredEvidence: string[], evidence: string[], evidenceUnknown?: true, writeScope: string[] | null,
  *   blocker: string | null, createdAt: number, updatedAt: number,
  *   approvalGate?: boolean, receipts?: DagTaskReceipt[],
  *   resolvedModel?: string, resolvedEffort?: string, resolvedTier?: string, transcript?: DagTaskTranscript

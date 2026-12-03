@@ -2,6 +2,8 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [같은 규칙 함께 고치기와 스크립트 활용, Pota 2.6.2 릴리스](same-rule-fix-and-scripts.md): 같은 규칙 위반은 함께 수정, 데이터 판단은 스크립트로.
+- [지시의 사실 전제 확인, Pota 2.6.1 릴리스](verify-premise.md): 리포트·지시의 사실 주장을 규칙·테스트·로그·데이터로 확인.
 - [결함 판정과 가벼운 경로 정리, Pota 2.6.0 릴리스](defect-triage-exits.md): main 모델 게이트 Heavy 한정, 결함 판정 문구, `goal cancel --reason` 출구, foreign 캡슐 완화.
 - [DAG 패널에서 막힌 task 재시도, Pota 2.5.0 릴리스](dag-retry-blocked-task.md): `goal retry`, `pota_dag_action` `retry_task`, 패널 재시도 버튼.
 - [OmO 비교에서 고른 게이트·기록 추가, Pota 2.4.0 릴리스](omo-inspired-gates.md): 완료 주장 대조, 메모리 `Paths:` 알림, Heavy `planReview`, `ESCALATE:`·Learnings, Antigravity·Codex 역할 정의.

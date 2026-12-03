@@ -1173,6 +1173,7 @@ export function createDagMcpServer({
           resolvedEffort,
           resolvedTier,
           transcript,
+          evidenceUnknown: task.evidenceUnknown === true,
           receipts: buildTaskReceipts(task, rawReceipts, checkReceiptFresh),
           files,
           writeScopeDiff: scopedDiffs[idx],

@@ -291,6 +291,7 @@ const APP_SCRIPT = `(() => {
       turnsUnit: "턴",
       receipts: "증거 영수증",
       noReceipts: "기록된 증거 영수증이 없습니다.",
+      unknown: "알 수 없음",
       fresh: "신선",
       stale: "오래됨",
       freshUnknown: "미확인",
@@ -371,6 +372,7 @@ const APP_SCRIPT = `(() => {
       turnsUnit: "turns",
       receipts: "Receipts",
       noReceipts: "No receipts recorded.",
+      unknown: "unknown",
       fresh: "fresh",
       stale: "stale",
       freshUnknown: "unknown",
@@ -1847,7 +1849,7 @@ const APP_SCRIPT = `(() => {
     const receiptsBox = el("div", "dag-inspector-sub dag-receipts");
     receiptsBox.appendChild(el("div", "dag-inspector-sub-title", t("receipts")));
     const receipts = Array.isArray(task.receipts) ? task.receipts.filter(isObj) : [];
-    if (receipts.length === 0) receiptsBox.appendChild(el("div", "dag-detail-line", t("noReceipts")));
+    if (receipts.length === 0) receiptsBox.appendChild(el("div", "dag-detail-line", t(task.evidenceUnknown === true ? "unknown" : "noReceipts")));
     for (const receipt of receipts) {
       const row = el("div", "dag-receipt-row");
       const top = el("div", "dag-receipt-top");
@@ -1856,11 +1858,12 @@ const APP_SCRIPT = `(() => {
       top.appendChild(el("span", "dag-badge" + exitTone, typeof receipt.kind === "string" ? receipt.kind : "?"));
       if (typeof receipt.exitCode === "number") top.appendChild(el("span", "dag-ev", "exit " + receipt.exitCode));
       // fresh: null인 tool 영수증은 폴링 경로에서 계산하지 않은 상태이므로 fresh/stale 대신 unknown으로 표시한다.
+      // 끝난 goal은 상태 파일이 없어 영수증의 출처를 알 수 없으므로 역시 unknown이다.
       const freshness = receipt.fresh === true
         ? t("fresh")
         : receipt.fresh === false
           ? t("stale")
-          : receipt.source === "tool" ? t("freshUnknown") : t("declared");
+          : receipt.source === "tool" || state.payload?.ended ? t("freshUnknown") : t("declared");
       top.appendChild(el("span", "dag-ev" + (receipt.fresh === true ? " is-done" : ""), freshness));
       if (typeof receipt.verifiedAt === "string" && receipt.verifiedAt.length > 0) top.appendChild(el("span", "dag-ev", receipt.verifiedAt));
       row.appendChild(top);
@@ -2022,7 +2025,7 @@ const APP_SCRIPT = `(() => {
           el("td", null, tokensText),
           el("td", null, task.elapsed || "-"),
           el("td", null, task.approvalGate === true ? "⏸" : ""),
-          el("td", null, Array.isArray(task.receipts) ? task.receipts.length : 0),
+          el("td", null, task.evidenceUnknown === true ? t("unknown") : Array.isArray(task.receipts) ? task.receipts.length : 0),
         );
         row.addEventListener("click", () => selectTask(task.id));
         tbody.appendChild(row);

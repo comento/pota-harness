@@ -191,7 +191,7 @@ async function fetchStatus($: Engine, runtime: string, root: string): Promise<Re
   }
 }
 
-async function fetchRecent($: Engine, runtime: string, root: string): Promise<{ goalId?: string; status?: string; endedAt?: string | number | null }[]> {
+async function fetchRecent($: Engine, runtime: string, root: string): Promise<{ goalId?: string; status?: string; endedAt?: string | number | null; taskEvidence?: Record<string, Record<string, number>> }[]> {
   try {
     const ran = await $.process.run(["node", runtime, "goal", "stats", "--history", "--limit", "5", "--root", root], { cwd: root, timeoutMs: 10_000 });
     const parsed = JSON.parse(ran.stdout) as { recent?: unknown };
@@ -920,7 +920,7 @@ export const register: Register = on => {
           <Box flexDirection="column">
             <Text size="caption" weight="semibold" dimColor>{words.receipts}</Text>
             {receipts.length === 0
-              ? <Text size="footnote" dimColor>{words.noReceipts}</Text>
+              ? <Text size="footnote" dimColor>{task.evidenceUnknown ? `${words.evidence} ${words.unknown}` : words.noReceipts}</Text>
               : receipts.map(receipt => {
                 const mark = receipt.exitCode === 0 ? "✓" : receipt.exitCode === null ? "●" : "!";
                 const freshText = receipt.fresh === true ? "fresh" : receipt.fresh === false ? "stale" : null;
@@ -1272,6 +1272,7 @@ export const register: Register = on => {
               const evDone = item.requiredEvidence.filter(kind => item.evidence.includes(kind)).length;
               const evTotal = item.requiredEvidence.length;
               const receiptCount = item.receipts?.length ?? item.evidence.length;
+              const evidenceLabel = item.evidenceUnknown ? words.unknown : `${evDone}/${evTotal} (${words.receipts}: ${receiptCount})`;
               return (
                 <Box key={`stat-${item.id}`} flexDirection="column" borderStyle="round" borderDimColor paddingX={1}>
                   <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
@@ -1284,7 +1285,7 @@ export const register: Register = on => {
                     {`${words.agent}: ${agentName} · ${words.model}: ${modelLabel} · ${words.effort}: ${effortLabel}`}
                   </Text>
                   <Text size="footnote" dimColor wrap="wrap">
-                    {`${words.elapsedCol}: ${elapsedLabel} · ${words.evidence}: ${evDone}/${evTotal} (${words.receipts}: ${receiptCount})`
+                    {`${words.elapsedCol}: ${elapsedLabel} · ${words.evidence}: ${evidenceLabel}`
                       + (matchedAgent && matchedAgent.calls > 0 ? ` · ${words.calls(matchedAgent.calls)}` : "")}
                   </Text>
                 </Box>

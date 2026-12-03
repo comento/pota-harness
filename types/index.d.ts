@@ -36,6 +36,8 @@ export type DagTask = {
   requiredEvidence: string[]
   /** Evidence kinds that have a receipt. */
   evidence: string[]
+  /** The goal ended and its history does not say which evidence this task had. */
+  evidenceUnknown?: true
   writeScope: string[] | null
   blocker: string | null
   createdAt: number

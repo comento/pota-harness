@@ -5,7 +5,7 @@ export type AgentEvent =
   | { type: "call"; id: string; activity: string; at: number }
   | { type: "done"; id: string; at?: number }
   | { type: "sync"; running: string[] };
-export type RecentGoal = { goalId?: string; status?: string; endedAt?: string | number | null };
+export type RecentGoal = { goalId?: string; status?: string; endedAt?: string | number | null; taskEvidence?: Record<string, Record<string, number>> };
 /** `root` is null when the command's directory could not be read. */
 export type Observation = { root: string | null; planned: boolean };
 

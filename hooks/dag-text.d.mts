@@ -57,6 +57,7 @@ export type Messages = {
   recorded: string;
   blocker: string;
   none: string;
+  unknown: string;
   tabs: Record<"dag" | "diff" | "plan" | "stats", string>;
   pause: string;
   resume: string;

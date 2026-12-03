@@ -439,11 +439,34 @@ function nextTimeline(prevTimeline, prevSnapshot, snapshot, now) {
   return timeline;
 }
 
+const isObject = (value) => typeof value === "object" && value !== null && !Array.isArray(value);
+
+/**
+ * A task of an ended goal with the evidence its history record holds. The last snapshot may be older than the last
+ * receipts, so without a record (older history lines have none) missing evidence is unknown, not absent.
+ * @param {DagTask} task
+ * @param {unknown} taskEvidence receipt counts by kind for each task id
+ * @returns {DagTask}
+ */
+function withFinalEvidence(task, taskEvidence) {
+  const counts = isObject(taskEvidence) && Object.hasOwn(taskEvidence, task.id) ? taskEvidence[task.id] : null;
+  if (!isObject(counts)) {
+    return task.requiredEvidence.every((kind) => task.evidence.includes(kind)) ? task : { ...task, evidenceUnknown: true };
+  }
+  const { receipts: seen = [], ...rest } = task;
+  const receipts = Object.entries(counts).flatMap(([kind, count]) => {
+    const known = seen.filter((receipt) => receipt.kind === kind).slice(0, count);
+    const unseen = { kind, command: null, exitCode: null, verifiedAt: null, fresh: null, outputDigest: null, watchFingerprint: null };
+    return [...known, ...Array.from({ length: count - known.length }, () => ({ ...unseen }))];
+  });
+  return { ...rest, evidence: Object.keys(counts), ...(receipts.length > 0 ? { receipts } : {}) };
+}
+
 /**
  * Folds one fetch into the state. `seq` moves only when what is drawn changes.
  * @param {DagState | null} prev
  * @param {{ snapshot: DagSnapshot | null, error: string | null, now: number,
- *   recent?: { goalId?: string, status?: string, endedAt?: string | number | null }[] }} input
+ *   recent?: { goalId?: string, status?: string, endedAt?: string | number | null, taskEvidence?: unknown }[] }} input
  * @returns {DagState}
  */
 export function reduceDagState(prev, { snapshot, error, now, recent }) {
@@ -466,7 +489,7 @@ export function reduceDagState(prev, { snapshot, error, now, recent }) {
   const found = (recent ?? []).find((entry) => entry && entry.goalId === goalId);
   const endedAt = found ? (typeof found.endedAt === "number" ? found.endedAt : Number.isFinite(Date.parse(String(found.endedAt))) ? Date.parse(String(found.endedAt)) : null) : null;
   let ended;
-  let last = base.snapshot;
+  let last = { ...base.snapshot, tasks: base.snapshot.tasks.map((item) => withFinalEvidence(item, found?.taskEvidence)) };
   if (found?.status === "completed") {
     ended = { status: "completed", endedAt };
     last = { ...last, status: "completed", tasks: last.tasks.map((item) => ({ ...item, status: "completed" })) };
