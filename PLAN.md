@@ -4,7 +4,7 @@
 
 ## Active Plans
 
-- [session-goal-other-worktree](docs/plan/session-goal-other-worktree.md): 세션 cwd와 다른 worktree에 있는 goal을 hook이 인식, `2.12.5` 릴리스
+- [stored-format-readers-question](docs/plan/stored-format-readers-question.md): 저장 파일 독자를 기본안이 아니라 질문으로 묻기
 
 ## Superseded Plans
 
@@ -14,6 +14,10 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [sibling-session-awareness](docs/plan/sibling-session-awareness.md): 같은 체크아웃의 다른 세션 알기와 저장 파일 독자 묻기
+- [decision-record-followups](docs/plan/decision-record-followups.md): 재측정에서 남은 약점 수정(코드 전 확인 조건, 기록 일관성, 셸 편집 집계)
+- [decision-record-and-objective-triage](docs/plan/decision-record-and-objective-triage.md): harness-eval 측정에서 나온 개선 5개(객관적 발동 신호, 결정 기록, 환경 교훈, 코드 전 확인, 계획 없는 다파일 편집 알림), 릴리스 없음
+- [session-goal-other-worktree](docs/plan/session-goal-other-worktree.md): 세션 cwd와 다른 worktree에 있는 goal을 hook이 인식, `2.12.5` 릴리스
 - [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스
 - [dag-final-evidence](docs/plan/dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스
 - [design-gate-and-plan-index](docs/plan/design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
@@ -30,6 +34,3 @@
 - [ui-designer-agent](docs/plan/ui-designer-agent.md): 프론트엔드 초안·UI 전담 `ui-designer` 에이전트 추가, 8개 README 갱신 및 `2.9.0` 릴리즈
 - [release-2.8.1](docs/plan/release-2.8.1.md): Antigravity 모델 리스트 매핑 갱신 2.8.1 버전 범프 및 dev→main 배포·태그 릴리스
 - [antigravity-model-list-update](docs/plan/antigravity-model-list-update.md): Antigravity 변경된 모델 리스트 매핑 확인 및 수정
-- [release-2.8.0](docs/plan/release-2.8.0.md): `pota-consult` 컨설팅 모드 2.8.0 버전 범프 및 dev→main 배포·태그 릴리스
-- [pota-consult-mode](docs/plan/pota-consult-mode.md): 넓은 트리거 컨설팅 모드(`pota-consult`)와 플랜→설계→구현→검증 연결 규격 구현
-- [plugin-auto-update](docs/plan/plugin-auto-update.md): Claude Code·Codex·Antigravity 3호스트 플러그인 자동 업데이트 구현
