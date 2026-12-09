@@ -94,6 +94,7 @@
 
   - `H7_layout_kept` 실패 2 → 0. 이번에는 6개 run 모두 S4가 중단되어 `resume`도 6건 모두 판정·통과했다.
   - 한계: 3 reps. 측정은 로컬 harness-eval 허용 목록에 `MEMORY.md`·`PLAN.md`·`docs`를 더한 설정이다. 코드 전 승인 비율은 lean 계열(0.8~1.0)보다 낮다.
+- Release 2.13.0 (2026-12-09): 기능 PR comento/pota-harness#84 → `dev` 병합 `3ad987b`(검사 8개 통과), 릴리스 PR comento/pota-harness#85 → `main` 병합 `63f9fcd`(검사 8개 통과), 태그 `v2.13.0` → `63f9fcd`. 로컬 설치본: Claude Code `claude plugin update pota@pota-harness`로 2.12.5 → 2.13.0, Antigravity `agy plugin install`로 2.13.0, `pota doctor` 버전 표면 4곳 2.13.0.
 - Memory promotion: docs/memory/hook-context.md
 - Rule candidates: none
 
@@ -104,4 +105,4 @@
 - [x] Module acceptance passed
 - [x] Surface integration passed
 - [x] Reviewed
-- [ ] Goal completed
+- [x] Goal completed
