@@ -93,6 +93,8 @@ hook은 payload의 cwd에서 찾은 저장소 root의 상태만 읽는다. 세�
 - Tests: `node --test test/session-goal-worktree.test.mjs` 4개, `npm run check` 651개 통과.
 - 실제 상태: collabo 세션 id와 cwd `/Users/wknam/workspace/collabo`로 `pota-state.mjs user-prompt-submit claude`를 실행하면 수정 전 idle 한 줄, 수정 후 `security-hardening`의 활성 캡슐과 `Pota goal root:` 줄이 나온다. 다른 session id로는 수정 후에도 idle 한 줄이다.
 - 확인하지 않은 것: 실제 collabo 상태에 대한 Stop 실행(그 세션의 stop-guard를 쓰게 되어 테스트로만 확인). Codex·Antigravity 호스트에서의 실행.
+- 병합: dev PR comento/pota-harness#81(`6e02860`), main PR comento/pota-harness#82(`ca5629f`, 태그 `v2.12.5`). 둘 다 CI 8개 통과.
+- 배포본: `origin/main`을 풀어 낸 사본의 hook이 보고된 세션 id와 cwd에 `Pota goal root:` 줄을 낸다.
 - Memory promotion: docs/memory/hook-context.md, docs/memory/goal-state.md
 - Rule candidates: none
 
@@ -102,4 +104,4 @@ hook은 payload의 cwd에서 찾은 저장소 root의 상태만 읽는다. 세�
 - [x] Module acceptance passed
 - [x] Surface integration passed
 - [x] Reviewed
-- [ ] Delivered
+- [x] Delivered
