@@ -45,11 +45,11 @@ test("hook context is a compact phase capsule without dropping recovery state", 
       payload: { cwd: root, session_id: "budget-session", prompt: "Implement the fix" },
     });
     const idleContext = idle.hookOutput.hookSpecificOutput.additionalContext;
-    assert.ok(idleContext.length <= 220, `idle hook is ${idleContext.length} characters; budget is 220`);
+    assert.ok(idleContext.length <= 270, `idle hook is ${idleContext.length} characters; budget is 270`);
     assert.ok(!idleContext.includes("\n"), "the idle prompt capsule is one line");
     assert.match(idleContext, /^Pota: non-trivial implementation or planned work: load pota-plan first\./);
     assert.match(idleContext, /Defect report or factual claim: verify against docs, tests, logs before editing\./);
-    assert.match(idleContext, /Anomaly you notice mid-work: check it now, not later\.$/);
+    assert.match(idleContext, /Anomaly you notice mid-work: check it now, not later\. User-stated rule or correction: record it in MEMORY\.md\.$/);
 
     const idleStart = await runStateResult("session-start", {
       root,
@@ -57,7 +57,7 @@ test("hook context is a compact phase capsule without dropping recovery state", 
       payload: { cwd: root, session_id: "budget-session" },
     });
     const startContext = idleStart.hookOutput.hookSpecificOutput.additionalContext.split("\nPota CLI:")[0];
-    assert.ok(startContext.length <= 1650, `idle SessionStart rules are ${startContext.length} characters; budget is 1650`);
+    assert.ok(startContext.length <= 3100, `idle SessionStart rules are ${startContext.length} characters; budget is 3100`);
     assert.match(startContext, /^Pota kernel: root MEMORY\.md is optional/);
     assert.match(startContext, /non-trivial implementation.*planned-work continuation.*load pota-plan/i);
     assert.match(startContext, /known-target Git\/GitHub operations stay plan\/goal-free/i);

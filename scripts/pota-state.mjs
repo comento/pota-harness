@@ -1,7 +1,8 @@
 #!/usr/bin/env node
+import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { mkdir, readdir } from "node:fs/promises";
-import { isAbsolute, join, relative, sep } from "node:path";
+import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
   appendNotice, contextResult, foreignSessionContextResult, goalRootLine, mainModelLine, mainModelNotice,
@@ -31,6 +32,14 @@ const recoverableGoalStatuses = new Set(["active", "paused", "blocked"]);
 const HOOK_HOSTS = new Set(["claude", "codex"]);
 // Declared above the CLI block: that block awaits during module evaluation, so a later const would still be in its TDZ.
 const MEMORY_PATHS_GUARD_MAX = 64;
+// Quick Path covers about 3 files (skills/pota-plan/SKILL.md); the guard stops counting one past the limit.
+const QUICK_PATH_FILE_LIMIT = 3;
+const QUICK_PATH_GIT_TIMEOUT_MS = 1500;
+const QUICK_PATH_GIT_ENTRIES = 64;
+const SIBLING_SCAN = 5;
+const SIBLING_MAX_BYTES = 8 * 1024 * 1024;
+const SIBLING_REQUEST_CHARS = 300;
+const SIBLING_UNFINISHED_WINDOW_MS = 24 * 60 * 60 * 1000;
 
 // Host hooks call `pota-state.mjs <event> <host>`. A run without a known host (a manual run, an older hook file) still
 // gets its capsule but never starts the legacy migration or the comment-checker download.
@@ -111,7 +120,13 @@ export async function runStateResult(event = "manual", {
     }
     const goalRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
     const context = await promptContextResult(event, { ko, resolvedRoot: goalRoot, payload, discovered: !root });
-    const located = goalRoot === resolvedRoot ? context : appendContext(context, goalRootLine({ ko, root: goalRoot }));
+    const rooted = goalRoot === resolvedRoot ? context : appendContext(context, goalRootLine({ ko, root: goalRoot }));
+    // Files changed through shell commands never reach PostToolUse, so the next prompt counts them from git.
+    const quickPath = event === "user-prompt-submit"
+      ? await quickPathNotice({ ko, resolvedRoot, goalRoot, payload, edited: false }).catch(() => null)
+      : null;
+    const sibling = await siblingNotice({ ko, event, resolvedRoot, goalRoot, payload, now: mainModel.now }).catch(() => null);
+    const located = [quickPath, sibling].reduce((result, line) => (line ? appendContext(result, line) : result), rooted);
     const ceilinged = event === "session-start" ? withModelCeiling(located, { ko, setting: modelCeiling }) : located;
     const result = await withObservedMainModel(ceilinged, {
       ko, event, resolvedRoot: goalRoot, payload, now: mainModel.now, env: mainModel.env,
@@ -133,7 +148,9 @@ export async function runStateResult(event = "manual", {
       throw error;
     });
     const notice = await memoryPathsNotice({ ko, resolvedRoot, payload }).catch(() => null);
-    return withCommentFindings(withMemoryNotice(reminder, notice), comments);
+    const quickPath = await quickPathNotice({ ko, resolvedRoot, goalRoot, payload }).catch(() => null);
+    const sibling = await siblingNotice({ ko, event, resolvedRoot, goalRoot, payload }).catch(() => null);
+    return withCommentFindings(withMemoryNotice(withMemoryNotice(withMemoryNotice(reminder, notice), quickPath), sibling), comments);
   }
 
   if (event === "stop" || event === "subagent-stop") {
@@ -273,6 +290,147 @@ async function memoryPathsNotice({ ko, resolvedRoot, payload }) {
   return files.length === 1
     ? `Pota memory: ${files[0]} covers ${shown}; read it before changing this area if you have not.`
     : `Pota memory: ${files.join(", ")} cover ${shown}; read them before changing this area if you have not.`;
+}
+
+// A goal-less session that changes more files than Quick Path covers gets one line, once: plan it or say why not.
+// PostToolUse counts the edit tool's paths; both events add the files git reports as changed since the session began,
+// which is how files written through shell commands are seen.
+async function quickPathNotice({ ko, resolvedRoot, goalRoot, payload, edited = true }) {
+  const sessionId = payload?.session_id;
+  if (typeof sessionId !== "string" || sessionId.length === 0 || payload?.agent_id) return null;
+  if (!discoverRepositoryRoot(resolvedRoot)) return null;
+  const previous = await readHookGuard(resolvedRoot, "quick-path");
+  const same = previous?.sessionId === sessionId;
+  if (same && previous.notified === true) return null;
+  const toolPaths = edited
+    ? [...new Set(extractCheckRequests(payload).map((request) => request.filePath))].map((path) => relative(resolvedRoot, path).split(sep).join("/"))
+    : [];
+  const changed = await sessionChangedFiles(resolvedRoot, payload).catch(() => []);
+  const candidates = [...toolPaths, ...changed]
+    .filter((relPath) => relPath && relPath !== ".." && !relPath.startsWith("../") && !isAbsolute(relPath)
+      && !relPath.startsWith("docs/memory/") && !relPath.startsWith("docs/plan/") && relPath !== "MEMORY.md" && relPath !== "PLAN.md");
+  if (candidates.length === 0) return null;
+  const state = await readGoalState({ root: goalRoot });
+  if (recoverableGoalStatuses.has(state?.goal?.status)) return null;
+  const files = [...new Set([...(same && Array.isArray(previous.files) ? previous.files : []), ...candidates])].slice(0, QUICK_PATH_FILE_LIMIT + 1);
+  const notified = files.length > QUICK_PATH_FILE_LIMIT;
+  // A prompt only reads: it writes the guard when it has something to say, never to keep a count.
+  if (!edited && !notified) return null;
+  await writeSessionGuard(resolvedRoot, "quick-path", { sessionId, files, notified });
+  if (!notified) return null;
+  return ko
+    ? `Pota: 이 세션은 계획 없이 파일 ${files.length}개를 고쳤습니다. Quick Path는 약 ${QUICK_PATH_FILE_LIMIT}개까지입니다. 더 고치기 전에 pota-plan을 로드해 plan과 goal을 만들거나, Quick Path로 남는 이유를 사용자에게 말하세요.`
+    : `Pota: ${files.length} files edited in this session with no plan. Quick Path covers about ${QUICK_PATH_FILE_LIMIT}: load pota-plan and create the plan and goal before further edits, or tell the user why this stays on Quick Path.`;
+}
+
+// Paths git reports as changed whose last write is not older than the session, taken as the birth time of its
+// transcript file. Without a transcript path, a birth time, or a working git, nothing is reported.
+async function sessionChangedFiles(resolvedRoot, payload) {
+  const transcript = payload?.transcript_path;
+  if (typeof transcript !== "string" || transcript.length === 0) return [];
+  const started = (await stat(transcript)).birthtimeMs;
+  if (!(started > 0)) return [];
+  const status = gitStatus(resolvedRoot);
+  if (status === null) return [];
+  const tokens = status.split("\0");
+  const paths = [];
+  for (let index = 0; index < tokens.length && paths.length < QUICK_PATH_GIT_ENTRIES; index += 1) {
+    const entry = tokens[index];
+    if (entry.length < 4) continue;
+    // A rename or copy entry is followed by its source path as a separate token.
+    if (entry[0] === "R" || entry[0] === "C") index += 1;
+    paths.push(entry.slice(3).replace(/\/$/, ""));
+  }
+  const fresh = [];
+  for (const relPath of paths) {
+    const info = await stat(join(resolvedRoot, relPath)).catch(() => null);
+    if (info && info.mtimeMs >= started) fresh.push(relPath);
+  }
+  return fresh;
+}
+
+function gitStatus(resolvedRoot) {
+  const run = spawnSync("git", ["-C", resolvedRoot, "status", "--porcelain", "-z", "--untracked-files=all"], {
+    encoding: "utf8", timeout: QUICK_PATH_GIT_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"],
+  });
+  return run.status === 0 && typeof run.stdout === "string" ? run.stdout : null;
+}
+
+async function writeSessionGuard(resolvedRoot, name, value) {
+  await mkdir(potaHome(), { recursive: true }).then(() => safeMkdir(potaHome(), relative(potaHome(), goalStateDirectory(resolvedRoot)))).catch(() => {});
+  await writeHookGuard(resolvedRoot, name, value);
+}
+
+// Other sessions of the same checkout keep their transcripts beside this one (Claude Code). Two cases get one line
+// carrying that session's request, which this session cannot otherwise know:
+// - at session start, the newest one stopped mid-turn with changes left in the tree and no goal to restore from;
+// - at any hook, one was written to after this session began, so two sessions are editing one checkout. Once.
+// Any other transcript layout, or no transcript path, reports nothing.
+async function siblingNotice({ ko, event, resolvedRoot, goalRoot, payload, now = new Date() }) {
+  const sessionId = payload?.session_id;
+  if (typeof sessionId !== "string" || sessionId.length === 0 || payload?.agent_id) return null;
+  if (!discoverRepositoryRoot(resolvedRoot)) return null;
+  const siblings = await siblingSessions(payload);
+  if (siblings.length === 0) return null;
+  const started = await stat(payload.transcript_path).then((info) => info.birthtimeMs, () => null);
+  const peer = started > 0 ? siblings.find((sibling) => sibling.mtimeMs > started && sibling.request) : null;
+  if (peer) {
+    const previous = await readHookGuard(resolvedRoot, "peer-session");
+    if (previous?.sessionId === sessionId) return null;
+    await writeSessionGuard(resolvedRoot, "peer-session", { sessionId });
+    return ko
+      ? `Pota: 다른 세션이 지금 이 체크아웃에서 일합니다. 그 요청: "${peer.request}" 그 편집이 이 작업이 부르는 코드를 바꿀 수 있습니다. 최종 보고 전에 의존하는 코드를 다시 읽고 전체 테스트를 다시 실행하세요. 그 세션의 변경은 되돌리지 마세요.`
+      : `Pota: another session is working in this checkout now. Its request: "${peer.request}" Its edits can change code yours calls: before the final report, re-read what your change depends on and run the full tests again; do not undo its changes.`;
+  }
+  if (event !== "session-start") return null;
+  const [newest] = siblings;
+  const current = (now instanceof Date ? now : new Date()).getTime();
+  if (newest.finished || !newest.request || current - newest.mtimeMs > SIBLING_UNFINISHED_WINDOW_MS) return null;
+  const state = await readGoalState({ root: goalRoot });
+  if (recoverableGoalStatuses.has(state?.goal?.status)) return null;
+  if (!gitStatus(resolvedRoot)) return null;
+  return ko
+    ? `Pota: 이 체크아웃의 직전 세션이 계획 없이 턴 중간에 멈췄고 변경이 남아 있습니다. 그 요청: "${newest.request}" 이어서 하거나 끝내 달라는 요청이면 이것이 그 작업입니다. 남은 변경을 이 요청과 항목별로 대조해 끝내고 검증하세요. 그 세션이 아직 실행 중이면 그 편집이 이 작업이 부르는 코드를 바꿀 수 있으니 최종 보고 전에 다시 읽고 전체 테스트를 다시 실행하세요.`
+    : `Pota: the previous session in this checkout stopped mid-turn with no plan and left changes. Its request: "${newest.request}" If you are asked to continue or finish earlier work, this is that work: compare the changes with this request point by point, then finish and verify it. If that session is still running, its edits can change code yours calls: re-read it and run the full tests again before the final report.`;
+}
+
+async function siblingSessions(payload) {
+  const own = payload?.transcript_path;
+  if (typeof own !== "string" || !own.endsWith(".jsonl")) return [];
+  const directory = dirname(own);
+  const names = (await readdir(directory).catch(() => [])).filter((name) => name.endsWith(".jsonl") && name !== basename(own));
+  const files = [];
+  for (const name of names) {
+    const info = await stat(join(directory, name)).catch(() => null);
+    if (info?.isFile() && info.size <= SIBLING_MAX_BYTES) files.push({ path: join(directory, name), mtimeMs: info.mtimeMs });
+  }
+  files.sort((left, right) => right.mtimeMs - left.mtimeMs);
+  const sessions = [];
+  for (const file of files.slice(0, SIBLING_SCAN)) {
+    const text = await readFile(file.path, "utf8").catch(() => null);
+    if (text !== null) sessions.push({ mtimeMs: file.mtimeMs, ...readSessionRecord(text) });
+  }
+  return sessions;
+}
+
+// The first request the user typed, and whether the last turn ended on its own.
+function readSessionRecord(text) {
+  let request = null;
+  let last = null;
+  for (const line of text.split("\n")) {
+    if (line.length === 0) continue;
+    let entry;
+    try { entry = JSON.parse(line); } catch { continue; }
+    if (entry?.isSidechain || (entry?.type !== "user" && entry?.type !== "assistant")) continue;
+    last = entry;
+    if (request !== null || entry.type !== "user" || entry.isMeta) continue;
+    const content = entry.message?.content;
+    const typed = typeof content === "string" ? content : Array.isArray(content) ? content.find((block) => block?.type === "text")?.text : null;
+    if (typeof typed === "string" && typed.trim().length > 0 && !typed.trimStart().startsWith("<")) {
+      request = typed.replace(/\s+/g, " ").trim().slice(0, SIBLING_REQUEST_CHARS);
+    }
+  }
+  return { request, finished: last?.type === "assistant" && last.message?.stop_reason === "end_turn" };
 }
 
 function withMemoryNotice(result, notice) {

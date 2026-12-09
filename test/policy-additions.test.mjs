@@ -121,5 +121,19 @@ test("existing plan and memory layouts are followed, and a noticed anomaly is ch
     await expectTokens(path, ["An anomaly you notice while working", "check it now when your tools can and report what the check showed"]);
   }
   await expectTokens("skills/pota-review/SKILL.md", ["Reject a report that leaves an anomaly the agent noticed as unverified"]);
-  await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later.", "Never defer the check or ask whether to run it. In a repeated run, an item whose output differs from the rest is an anomaly: read its source, report the item and cause, never hand that check to the user. Work with no test: compare counts with the source and reread a sample. Before the final report, finish what the request still needs and your tools can do; name as remaining only what needs the user's decision or access you lack."]);
+  await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later. User-stated rule or correction: record it in MEMORY.md.", "Never defer the check or ask whether to run it. In a repeated run, an item whose output differs from the rest is an anomaly: read its source, report the item and cause, never hand that check to the user. Work with no test: compare counts with the source and reread a sample. Before the final report, finish what the request still needs and your tools can do; name as remaining only what needs the user's decision or access you lack."]);
+});
+
+test("decisions, environment lessons, and the ask-before-code rule are pinned across capsule and skills", async () => {
+  await expectTokens("skills/pota-work/verification.md", [
+    "## Decisions and Environment Lessons", "ask once whether to proceed before the first edit", "A pinning test is itself that record", "even one the code already satisfies", "under `## Decisions` in root `MEMORY.md`",
+    "reverses a decision", "Never delete or rewrite the pinning test", "under `## Environment` in the same file",
+  ]);
+  await expectTokens("skills/pota-plan/SKILL.md", ["no stored-format or public-API change"]);
+  await expectTokens("skills/pota-memory/SKILL.md", ["`## Decisions`", "`## Environment`", "## Decisions and Environment Lessons"]);
+  await expectTokens("scripts/pota-state-context.mjs", [
+    "A change to a stored format or schema, a public CLI/API contract, or more than about 3 files is non-trivial.",
+    "with your defaults and ask once whether to proceed; write no code until the reply", "ask outright which other programs read the file and what they need unchanged", "changes the file's existing structure least", "a pinning test is itself the record", "even one the code already meets", "under `## Decisions` in root MEMORY.md", "reverses a decision: name the record and ask first",
+    "under `## Environment` in the same file", "저장 형식·스키마, 공개 CLI/API 계약, 약 3개를 넘는 파일을 바꾸는 작업은 비단순입니다.", "루트 MEMORY.md의 `## Decisions`",
+  ]);
 });
