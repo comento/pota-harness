@@ -2,6 +2,9 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [release-2.8.0](release-2.8.0.md): `pota-consult` 컨설팅 모드 2.8.0 버전 범프 및 dev→main 배포·태그 릴리스
+- [pota-consult-mode](pota-consult-mode.md): 넓은 트리거 컨설팅 모드(`pota-consult`)와 플랜→설계→구현→검증 연결 규격 구현
+- [plugin-auto-update](plugin-auto-update.md): Claude Code·Codex·Antigravity 3호스트 플러그인 자동 업데이트 구현
 - [end-state-delivery](end-state-delivery.md): 요청한 끝 지점까지 가기와 닫기 규칙, Pota 2.6.4 릴리스
 - [결함 판정을 프롬프트 캡슐에 싣기와 도구 만들기, Pota 2.6.3 릴리스](triage-in-capsule.md): 판정 한 줄을 idle 캡슐에, 다시 쓸 조회·없는 지정 도구는 만들기.
 - [같은 규칙 함께 고치기와 스크립트 활용, Pota 2.6.2 릴리스](same-rule-fix-and-scripts.md): 같은 규칙 위반은 함께 수정, 데이터 판단은 스크립트로.

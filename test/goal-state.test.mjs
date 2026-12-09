@@ -569,7 +569,7 @@ test("automatic context hooks do not initialize an uninitialized repository", as
     assert.match(sessionContext, /stop only if active state.*missing, unreadable, or inconsistent/i);
     const promptContext = prompt.hookOutput.hookSpecificOutput.additionalContext;
     assert.match(promptContext, /Defect report or factual claim: verify against docs, tests, logs before editing\./);
-    assert.match(promptContext, /Anomaly you notice mid-work: check it now, not later\.$/);
+    assert.match(promptContext, /Anomaly you notice mid-work: check it now, not later\. User-stated rule or correction: record it in MEMORY\.md\.$/);
     const sessionKo = await runStateResult("session-start", { root, locale: "ko-KR", payload: { cwd: root, session_id: "s1", turn_id: "t2" } });
     const sessionKoContext = sessionKo.hookOutput.hookSpecificOutput.additionalContext;
     assert.match(sessionKoContext, /비단순 구현이나 계획된 작업 재개는 pota-plan/);
@@ -579,7 +579,7 @@ test("automatic context hooks do not initialize an uninitialized repository", as
     assert.match(sessionKoContext, /active state.*없거나 읽을 수 없거나 일치하지 않을 때만 중단/);
     const promptKo = await runStateResult("user-prompt-submit", { root, locale: "ko-KR", payload: { cwd: root, session_id: "s1", turn_id: "t2", prompt: "요청한 수정을 구현해줘" } });
     assert.match(promptKo.hookOutput.hookSpecificOutput.additionalContext, /^Pota: 비단순 구현·계획된 작업은 pota-plan을 먼저 로드하세요\./);
-    assert.match(promptKo.hookOutput.hookSpecificOutput.additionalContext, /작업 중 발견한 이상은 미루지 말고 지금 확인하세요\.$/);
+    assert.match(promptKo.hookOutput.hookSpecificOutput.additionalContext, /작업 중 발견한 이상은 미루지 말고 지금 확인하세요\. 사용자가 말한 규칙·정정은 MEMORY\.md에 기록하세요\.$/);
     await assert.rejects(access(join(root, "MEMORY.md")));
     await assert.rejects(access(join(root, ".pota")));
   });
