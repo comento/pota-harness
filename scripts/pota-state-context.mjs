@@ -178,6 +178,15 @@ export function foreignSessionContextResult({ ko, event, sessionId, index = null
   return contextHookResult({ event, message: withBlocks(message, memory) });
 }
 
+// Only when this session's goal lives in another checkout than the hook's cwd: goal commands resolve the root from
+// the cwd, so without the path they would act on the wrong checkout. Outside the standing budgets, like the lines below.
+export function goalRootLine({ ko, root }) {
+  const path = JSON.stringify(plainText(root));
+  return ko
+    ? `Pota goal root: ${path} (이 저장소의 다른 worktree). 모든 goal 명령에 --root ${path}를 붙이세요.`
+    : `Pota goal root: ${path} (another worktree of this repository). Pass --root ${path} to every goal command.`;
+}
+
 // A conditional SessionStart line outside the standing budgets (340 characters); the prefix stays English in both
 // locales because delegation.md names the line by it. threshold is the capped stronger tier under a model ceiling.
 export function mainModelLine({ ko, model, tier, host, threshold = "stronger" }) {
