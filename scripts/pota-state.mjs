@@ -1,23 +1,26 @@
 #!/usr/bin/env node
 import { realpathSync } from "node:fs";
-import { mkdir } from "node:fs/promises";
-import { isAbsolute, relative, sep } from "node:path";
+import { mkdir, readdir } from "node:fs/promises";
+import { isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
-  appendNotice, contextResult, foreignSessionContextResult, mainModelLine, mainModelNotice, modelCeilingInvalidNotice,
-  modelCeilingLine, prependContext,
+  appendNotice, contextResult, foreignSessionContextResult, goalRootLine, mainModelLine, mainModelNotice,
+  modelCeilingInvalidNotice, modelCeilingLine, prependContext,
 } from "./pota-state-context.mjs";
 import { continuationReason, detectCompletionClaim, detectUnverifiedLeftover, stopAllowedMessage, stopHookOutput } from "./pota-state-hook.mjs";
 import { initializeProject } from "./pota-state-init.mjs";
 import { evaluateStop, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
 import {
-  mainModelGateEnabled, readHookGuard, readStopGuard, syncMainModelRecord, writeHookGuard, writeStopGuard,
+  mainModelGateEnabled, readGoalState, readHookGuard, readStopGuard, syncMainModelRecord, writeHookGuard, writeStopGuard,
 } from "./pota-goal-state.mjs";
 import { NO_MODEL_CEILING, resolveModelCeiling } from "./pota-model-ceiling.mjs";
 import { classifyModel, effectiveTier, isBelowTier, MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
 import { isModelUnavailableError, recordModelFallback } from "./pota-model-fallback.mjs";
 import { hookIndexSnapshot, notesForPath } from "./pota-index.mjs";
-import { discoverRepositoryRoot, goalStateDirectory, potaHome, resolvePluginRoot, resolveRepoRoot } from "./pota-paths.mjs";
+import {
+  discoverRepositoryRoot, goalStateDirectory, potaHome, repositoryId, repositoryWorktreeRoots, resolvePluginRoot,
+  resolveRepoRoot, worktreeId,
+} from "./pota-paths.mjs";
 import { safeMkdir } from "./pota-safe-fs.mjs";
 import { recordActiveWorkspace } from "./pota-dag-workspaces.mjs";
 import { migrationNoticeLine, sessionStartMigration } from "./pota-legacy-migration.mjs";
@@ -78,7 +81,7 @@ export async function runStateResult(event = "manual", {
   // Same principle: the library default never reads POTA_CLAIM_RECEIPT; the CLI entry passes it in.
   claimReceipt = {},
 } = {}) {
-  const resolvedRoot = resolveRoot(root, payload);
+  let resolvedRoot = resolveRoot(root, payload);
   const ko = locale.toLowerCase().startsWith("ko");
 
   if (event === "manual" || event === "init") {
@@ -106,10 +109,12 @@ export async function runStateResult(event = "manual", {
         }).catch(() => {});
       }
     }
-    const context = await promptContextResult(event, { ko, resolvedRoot, payload, discovered: !root });
-    const ceilinged = event === "session-start" ? withModelCeiling(context, { ko, setting: modelCeiling }) : context;
+    const goalRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
+    const context = await promptContextResult(event, { ko, resolvedRoot: goalRoot, payload, discovered: !root });
+    const located = goalRoot === resolvedRoot ? context : appendContext(context, goalRootLine({ ko, root: goalRoot }));
+    const ceilinged = event === "session-start" ? withModelCeiling(located, { ko, setting: modelCeiling }) : located;
     const result = await withObservedMainModel(ceilinged, {
-      ko, event, resolvedRoot, payload, now: mainModel.now, env: mainModel.env,
+      ko, event, resolvedRoot: goalRoot, payload, now: mainModel.now, env: mainModel.env,
       floor: effectiveTier("stronger", modelCeiling?.ceiling ?? null),
     });
     if (event !== "session-start") return result;
@@ -122,7 +127,8 @@ export async function runStateResult(event = "manual", {
   if (event === "post-tool-use") {
     const comments = await checkPostToolUse(payload, commentCheckerOptions(migration, commentChecker)).catch(() => null);
     // Unreadable goal state keeps its failure result, except that findings for the edit still reach the model.
-    const reminder = await postToolUseReminder({ ko, resolvedRoot, payload }).catch((error) => {
+    const goalRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
+    const reminder = await postToolUseReminder({ ko, resolvedRoot: goalRoot, payload }).catch((error) => {
       if (comments?.reason) return { status: 0, message: "", hookOutput: {} };
       throw error;
     });
@@ -131,6 +137,8 @@ export async function runStateResult(event = "manual", {
   }
 
   if (event === "stop" || event === "subagent-stop") {
+    const cwdRoot = resolvedRoot;
+    resolvedRoot = await sessionGoalRoot(cwdRoot, payload, !root);
     const { state } = await reconcileWorktreeState({ root: resolvedRoot });
     if (!isGoalOwnedBySession(state, payload?.session_id)) return { status: 0, message: "", hookOutput: {} };
     const gate = evaluateStop(state, {
@@ -148,6 +156,7 @@ export async function runStateResult(event = "manual", {
         hookOutput: { continue: true },
       };
     }
+    if (gate.block && resolvedRoot !== cwdRoot) gate.reason = `${gate.reason} ${goalRootLine({ ko: false, root: resolvedRoot })}`;
     const progressed = gate.block ? await recordStopProgress(resolvedRoot, state, event, payload) : false;
     if (unownedSession) {
       await recordUnownedBlock(resolvedRoot, state, unownedSession);
@@ -171,6 +180,35 @@ export async function runStateResult(event = "manual", {
     status: 0,
     message: ko ? "Pota: 지원하지 않는 상태 이벤트를 건너뛰었습니다." : "Pota: skipped an unsupported state event.",
   };
+}
+
+// A session can run its goal in another checkout of the repository than the one its hooks fire in (goal start
+// --root <worktree> from the main checkout). Without this the capsule, the reminder, and the stop gate all read the
+// hook's own checkout, find nothing, and the goal stops advancing unnoticed. Only a goal this session owns counts,
+// and one in the hook's own checkout wins. Goal-free repositories stop at the missing state directory.
+async function sessionGoalRoot(resolvedRoot, payload, discovered) {
+  const sessionId = payload?.session_id;
+  if (!discovered || typeof sessionId !== "string" || sessionId.length === 0) return resolvedRoot;
+  try {
+    const recorded = new Set(await readdir(join(potaHome(), "projects", repositoryId(resolvedRoot), "worktrees")));
+    const owned = (state, id) => recoverableGoalStatuses.has(state?.goal?.status)
+      && state.goal.ownerSessionId === sessionId && state.goal.worktreeId === id;
+    const here = worktreeId(resolvedRoot);
+    if (recorded.has(here) && owned(await readGoalState({ root: resolvedRoot }), here)) return resolvedRoot;
+    let found = null;
+    for (const candidate of repositoryWorktreeRoots(resolvedRoot)) {
+      const id = worktreeId(candidate);
+      if (id === here || !recorded.has(id)) continue;
+      const state = await readGoalState({ root: candidate }).catch(() => null);
+      if (!owned(state, id)) continue;
+      const updatedAt = String(state.goal.updatedAt ?? "");
+      if (found === null || updatedAt > found.updatedAt) found = { root: candidate, updatedAt };
+    }
+    return found?.root ?? resolvedRoot;
+  } catch {
+    // Unreadable state in the hook's own checkout is reported by the caller's normal read.
+    return resolvedRoot;
+  }
 }
 
 async function postToolUseReminder({ ko, resolvedRoot, payload }) {
