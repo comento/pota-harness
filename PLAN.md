@@ -4,6 +4,8 @@
 
 ## Active Plans
 
+- [session-goal-other-worktree](docs/plan/session-goal-other-worktree.md): 세션 cwd와 다른 worktree에 있는 goal을 hook이 인식, `2.12.5` 릴리스
+
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -31,4 +33,3 @@
 - [release-2.8.0](docs/plan/release-2.8.0.md): `pota-consult` 컨설팅 모드 2.8.0 버전 범프 및 dev→main 배포·태그 릴리스
 - [pota-consult-mode](docs/plan/pota-consult-mode.md): 넓은 트리거 컨설팅 모드(`pota-consult`)와 플랜→설계→구현→검증 연결 규격 구현
 - [plugin-auto-update](docs/plan/plugin-auto-update.md): Claude Code·Codex·Antigravity 3호스트 플러그인 자동 업데이트 구현
-- [end-state-delivery](docs/plan/end-state-delivery.md): 요청한 끝 지점까지 가기와 닫기 규칙, Pota 2.6.4 릴리스

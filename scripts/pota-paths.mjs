@@ -1,5 +1,5 @@
 import { createHash } from "node:crypto";
-import { existsSync, lstatSync, readFileSync, realpathSync } from "node:fs";
+import { existsSync, lstatSync, readdirSync, readFileSync, realpathSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -29,6 +29,43 @@ export function worktreeId(root = process.cwd()) {
 
 export function goalStateDirectory(root = process.cwd(), env = process.env) {
   return join(potaHome(env), "projects", repositoryId(root), "worktrees", worktreeId(root));
+}
+
+// The checkouts of the repository a root belongs to (the main one and its linked worktrees), read from the git
+// directory without running git. Empty outside a git repository; a worktree whose folder is gone is skipped.
+export function repositoryWorktreeRoots(root = process.cwd()) {
+  let commonDir;
+  try {
+    if (!existsSync(join(resolve(root), ".git"))) return [];
+    commonDir = gitLayout(root).commonDir;
+  } catch {
+    return [];
+  }
+  const roots = [];
+  const add = (candidate) => {
+    try {
+      const real = realpathSync(candidate);
+      if (existsSync(join(real, ".git")) && !roots.includes(real)) roots.push(real);
+    } catch {
+      // A removed or unreadable checkout is not a candidate.
+    }
+  };
+  add(dirname(commonDir));
+  let names = [];
+  try {
+    names = readdirSync(join(commonDir, "worktrees"));
+  } catch {
+    // No linked worktrees.
+  }
+  for (const name of names) {
+    try {
+      const gitFile = readFileSync(join(commonDir, "worktrees", name, "gitdir"), "utf8").trim();
+      if (gitFile.length > 0) add(dirname(resolve(commonDir, "worktrees", name, gitFile)));
+    } catch {
+      // Not a worktree entry.
+    }
+  }
+  return roots;
 }
 
 function gitLayout(root) {
