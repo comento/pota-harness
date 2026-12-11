@@ -4,6 +4,8 @@
 
 ## Active Plans
 
+- [github-issues-88-92](docs/plan/github-issues-88-92.md): 열린 GitHub 이슈 5건(#88~#92: 훅 주입량, 서브에이전트 Stop, 백그라운드 대기, 저장소 밖 주석 검사, `!` 명령 인용)을 확인하고 수정합니다.
+
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.

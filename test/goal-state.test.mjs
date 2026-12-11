@@ -924,7 +924,8 @@ test("SubagentStop only blocks the current task assigned to the stopping agent",
     const assigned = await runStateResult("subagent-stop", { root, locale: "en-US", payload: { cwd: root, agent_id: "agent-current", turn_id: "t1", stop_hook_active: false } });
     assert.equal(assigned.hookOutput.decision, "block");
     assert.match(assigned.hookOutput.reason, /only this assigned task/);
-    assert.match(assigned.hookOutput.reason, /evidence record/i);
+    assert.match(assigned.hookOutput.reason, /the orchestrator records the evidence/);
+    assert.doesNotMatch(assigned.hookOutput.reason, /record a successful evidence/i);
     assert.doesNotMatch(assigned.hookOutput.reason, /receipt/i);
 
     const continued = await runStateResult("subagent-stop", { root, locale: "en-US", payload: { cwd: root, agent_id: "agent-current", turn_id: "t1", stop_hook_active: true } });
