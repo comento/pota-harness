@@ -1,5 +1,5 @@
 // Pure box-drawing graph of the DAG for the terminal: rows of toned spans in a cell grid.
-// Wave connectors join wave blocks.
+// Compact 3-line cards; every line of a wave's cards hangs from a bus with one arrowhead per child.
 // TypeScript reads this module's types from dag-term.d.mts.
 
 import { STATE_GLYPH, STATE_TONE, cardLines, cellWidth, messages, roleLine, textRows, truncateCells, waveHeader } from "./dag-text.mjs";
@@ -43,13 +43,15 @@ function push(row, text, tone, bold = false) {
 
 const pad = (text, cells) => text + " ".repeat(Math.max(0, cells - cellWidth(text)));
 
-// Wave connector by the merged state of the edges into a wave, first match wins.
+// Wave connector by the merged state of edges, first match wins: [state, arrowhead, tone].
 const CONNECTOR = [
-  ["flow", "┆", "▼", "run"],
-  ["blocked", "┆", "▽", "bad"],
-  ["wait", "┆", "▽", "dim"],
-  ["done", "│", "▼", "ok"],
+  ["flow", "▼", "run"],
+  ["blocked", "▽", "bad"],
+  ["wait", "▽", "dim"],
+  ["done", "▼", "ok"],
 ];
+
+const connectorOf = (states) => CONNECTOR.find(([state]) => states.has(state));
 
 /**
  * A title in at most two lines of `cells` cells, broken at spaces; a word wider than a line is cut by cells.
@@ -82,7 +84,8 @@ function titleLines(title, cells) {
 }
 
 /**
- * The rows of one box, `height` rows tall: blank content lines fill it above the bottom border.
+ * The rows of one card, `height` rows tall: blank content lines fill it above the bottom border.
+ * The glyph and id sit in the top border and the parents (or role) in the bottom border.
  * @param {DagNode} node
  * @param {string[] | undefined} parents
  * @param {TextContext} ctx
@@ -94,30 +97,69 @@ function boxRows(node, parents, ctx, boxWidth, height) {
   const inner = boxWidth - 4;
   const context = node.role === "context";
   const tone = context ? "dim" : STATE_TONE[node.state];
-  const titles = node.task.title === node.id ? [] : titleLines(node.task.title, inner);
-  const last = parents ? `← ${parents.join(", ")}` : roleLine(node.task, "·");
-  const line = (text, contentTone, bold) => {
+  const titles = node.task.title === node.id ? [cardLines(node, ctx).status] : titleLines(node.task.title, inner);
+  const label = parents ? `← ${parents.join(", ")}` : roleLine(node.task, "·");
+  const line = (text) => {
     const row = [];
     push(row, "│ ", tone);
-    push(row, pad(truncateCells(text, inner), inner), contentTone, bold);
+    push(row, pad(truncateCells(text, inner), inner), tone);
     push(row, " │", tone);
     return row;
   };
-  const edge = (left, right) => {
+  // A border with its label after "─ "; the label is cut so at least one "─" stays before the corner.
+  const edge = (left, right, glyph, text, textTone, bold) => {
     const row = [];
-    push(row, `${left}${"─".repeat(boxWidth - 2)}${right}`, tone);
+    if (text.length === 0) {
+      push(row, `${left}${"─".repeat(boxWidth - 2)}${right}`, tone);
+      return row;
+    }
+    const prefix = glyph === "" ? "" : `${glyph} `;
+    const cut = truncateCells(text, boxWidth - 6 - cellWidth(prefix));
+    push(row, `${left}─ `, tone);
+    push(row, prefix, tone);
+    push(row, cut, textTone, bold);
+    push(row, ` ${"─".repeat(boxWidth - 5 - cellWidth(prefix) - cellWidth(cut))}${right}`, tone);
     return row;
   };
-  const rows = [
-    edge("╭", "╮"),
-    line(node.id, tone, !context),
-    ...titles.map((title) => line(title, tone, false)),
-    line(`${STATE_GLYPH[node.state]} ${cardLines(node, ctx).status}`, tone, false),
-    line(last, "dim", false),
-  ];
-  while (rows.length < height - 1) rows.push(line("", tone, false));
-  rows.push(edge("╰", "╯"));
+  const rows = [edge("╭", "╮", STATE_GLYPH[node.state], node.id, tone, !context), ...titles.map(line)];
+  while (rows.length < height - 1) rows.push(line(""));
+  rows.push(edge("╰", "╯", "", label, "dim", false));
   return rows;
+}
+
+/**
+ * The two connector rows above a line of a wave's cards: a bus joining the children and an arrowhead per child.
+ * @param {number[]} centers child center columns
+ * @param {number} graphWidth
+ * @param {Array<[string, string, string]>} wave connector of every edge into the wave
+ * @param {Array<[string, string, string]>[]} own connector of each child's incoming edges
+ */
+function connectorRows(centers, graphWidth, wave, own) {
+  const bus = Array.from({ length: graphWidth }, () => " ");
+  const first = centers[0];
+  const last = centers.at(-1);
+  if (centers.length === 1) bus[first] = "│";
+  else {
+    bus.fill("─", first, last + 1);
+    for (const center of centers) bus[center] = "┬";
+    bus[first] = "╭";
+    bus[last] = "╮";
+    const middle = Math.floor((graphWidth - 1) / 2);
+    bus[middle] = bus[middle] === " " || bus[middle] === "─" ? "┴" : "┼";
+  }
+  const drop = Array.from({ length: graphWidth }, () => " ");
+  const tones = Array.from({ length: graphWidth }, () => "plain");
+  centers.forEach((center, index) => {
+    const [, head, tone] = own[index] ?? wave;
+    drop[center] = head;
+    tones[center] = tone;
+  });
+  const join = (chars, toneAt) => {
+    const row = [];
+    chars.join("").trimEnd().split("").forEach((char, index) => push(row, char, char === " " ? "plain" : toneAt(index)));
+    return row;
+  };
+  return [join(bus, () => wave[2]), join(drop, (index) => tones[index])];
 }
 
 /**
@@ -153,27 +195,22 @@ export function termGraph(model, ctx, options) {
 
   model.waves.forEach((wave, order) => {
     const nodes = nodesOf(wave);
-    const header = waveHeader(wave, ctx.locale, nodes.length);
-    const incoming = new Set(model.edges.filter((edge) => waveOf.get(edge.to) === wave.index).map((edge) => edge.state));
-    const connector = CONNECTOR.find(([state]) => incoming.has(state));
-    if (order > 0 && connector !== undefined) {
-      const [, stem, head, tone] = connector;
-      for (const mark of [stem, head]) {
-        const row = [];
-        push(row, " ".repeat(Math.floor((graphWidth - 1) / 2)), "plain");
-        push(row, mark, tone);
-        rows.push(row);
-      }
-    }
-    line(header, "dim", true);
+    line(waveHeader(wave, ctx.locale, nodes.length), "dim", true);
+    const incoming = model.edges.filter((edge) => waveOf.get(edge.to) === wave.index);
+    const connector = connectorOf(new Set(incoming.map((edge) => edge.state)));
     for (let start = 0; start < nodes.length; start += layout.per) {
       const group = nodes.slice(start, start + layout.per);
-      const titled = group.filter((node) => node.task.title !== node.id);
-      const height = 5 + Math.max(0, ...titled.map((node) => titleLines(node.task.title, layout.boxWidth - 4).length));
+      const indent = Math.floor((graphWidth - spanOf(group.length)) / 2);
+      if (order > 0 && connector !== undefined) {
+        const centers = group.map((_, column) => indent + column * (layout.boxWidth + BOX_GAP) + Math.floor(layout.boxWidth / 2));
+        const own = group.map((node) => connectorOf(new Set(incoming.filter((edge) => edge.to === node.id).map((edge) => edge.state))));
+        rows.push(...connectorRows(centers, graphWidth, connector, own));
+      }
+      const height = 2 + Math.max(1, ...group.map((node) => (node.task.title === node.id ? 1 : titleLines(node.task.title, layout.boxWidth - 4).length)));
       const boxes = group.map((node) => boxRows(node, parentsOf.get(node.id), ctx, layout.boxWidth, height));
       for (let index = 0; index < height; index += 1) {
         const row = [];
-        push(row, " ".repeat(Math.floor((graphWidth - spanOf(boxes.length)) / 2)), "plain");
+        push(row, " ".repeat(indent), "plain");
         boxes.forEach((box, column) => {
           if (column > 0) push(row, " ".repeat(BOX_GAP), "plain");
           for (const span of box[index]) push(row, span.text, span.tone, span.bold === true);

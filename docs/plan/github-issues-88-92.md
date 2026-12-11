@@ -189,6 +189,8 @@
 - Tests: 새 테스트 `test/stop-background-wait.test.mjs`(4개), `test/comment-checker.test.mjs` "files outside the repository of the hook's cwd are not checked and start no download", `test/sibling-session.test.mjs` "a shell command typed with the ! prefix is never quoted as the other session's request". 계약 변경: `test/goal-state.test.mjs`의 SubagentStop 문구 단언(A4).
 - Module acceptance: `implement` — focused 4개 파일 64개 통과. `docs-release` — `node tools/hook-injection/measure.mjs` exit 0.
 - Surface integration: `implement` — Stop·hook 관련 9개 파일 통과. `docs-release` — `npm run check` 668개 통과.
+- `deliver`: comento/pota-harness#93(기능 브랜치→`dev`, head `5489563`, 검사 8개 성공 뒤 병합), comento/pota-harness#94(`dev`→`main`, head `c1bfed7`, 검사 8개 성공 뒤 병합, 병합 커밋 `f0c4cda`), 태그 `v2.13.1`(`f0c4cda`) 푸시. 로컬 설치본: Claude Code `claude plugin update pota@pota-harness`로 2.13.0→2.13.1, Antigravity `agy plugin install`로 2.13.0→2.13.1, 두 사본의 `pota doctor` 버전 표면 2.13.1. 이 Mac에 Codex는 설치돼 있지 않다. `main`은 이 마감 PR로 `dev`에 되합쳤다.
+- 이슈 답변: 초안을 준비했고 게시와 이슈 닫기는 사용자 확인 뒤에 한다(사용자 계정으로 나가는 글이다).
 - Memory promotion: `docs/memory/hook-context.md`(#88 측정, #89 문구, #90 대기 판정과 호스트 한계, #91 대상 범위, #92 요청 추출).
 - Rule candidates: none
 - Verification pass count: task마다 1회.
@@ -200,5 +202,5 @@
 - [x] Implemented
 - [x] Module acceptance passed
 - [x] Surface integration passed
-- [ ] Reviewed
-- [ ] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
+- [x] Reviewed
+- [x] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
