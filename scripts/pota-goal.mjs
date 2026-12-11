@@ -30,7 +30,7 @@ export {
   startGoal, steerGoal, toggleTaskApprovalGate, transitionGoal,
 } from "./pota-goal-operations.mjs";
 export { finishGoal, goalStats, recordReceipt, verifyAndRecord } from "./pota-goal-operations-evidence.mjs";
-export { currentTask, evaluateStop, isGoalOwnedBySession } from "./pota-goal-policy.mjs";
+export { currentTask, evaluateStop, inFlightAgentTasks, isGoalOwnedBySession } from "./pota-goal-policy.mjs";
 export { readyTasks } from "./pota-goal-operations-mutations.mjs";
 
 export async function handleGoalCli(args = process.argv.slice(2), { stdout = console.log, stderr = console.error, env = process.env } = {}) {

@@ -2,11 +2,11 @@
 import { spawn as spawnProcess, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { chmodSync, lstatSync, mkdirSync, mkdtempSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, resolve } from "node:path";
+import { basename, dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { createLifecycleLock } from "./pota-lifecycle-lock.mjs";
 import { findCommentCheckHook } from "./pota-comment-hook-detect.mjs";
-import { potaHome, resolvePluginRoot } from "./pota-paths.mjs";
+import { discoverRepositoryRoot, potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 import { readJsonFile, writeJsonAtomic } from "./pota-safe-fs.mjs";
 
 // comment-checker (github.com/code-yeongyu/go-claude-code-comment-checker, MIT) flags needless comments in code an
@@ -106,9 +106,10 @@ export async function checkPostToolUse(payload, {
   platform = process.platform, arch = process.arch, budgetMs = CHECK_BUDGET_MS, autoFetch = false,
 } = {}) {
   if (!commentCheckerEnabled(env)) return null;
-  const requests = extractCheckRequests(payload).filter((request) => !isConfigFile(request.filePath));
-  if (requests.length === 0 || !releaseAsset(platform, arch)) return null;
   const projectCwd = typeof payload?.cwd === "string" ? payload.cwd : process.cwd();
+  const inProject = projectFileFilter(projectCwd);
+  const requests = extractCheckRequests(payload).filter((request) => !isConfigFile(request.filePath) && inProject(request.filePath));
+  if (requests.length === 0 || !releaseAsset(platform, arch)) return null;
   if (deferredTo(env, projectCwd)) return null;
   const paths = commentCheckerPaths(env, platform);
   if (!binaryReady(paths)) {
@@ -133,6 +134,34 @@ export async function checkPostToolUse(payload, {
   if (findings.length === 0) return null;
   const reason = findings.join("\n\n");
   return { reason: reason.length > MAX_REASON_CHARS ? `${reason.slice(0, MAX_REASON_CHARS - 40).trimEnd()}\n[comment-checker output truncated]` : reason };
+}
+
+// Only files of the project the hook fired in are checked: a scratch script in a session temp folder is not the
+// repository's code. The project is the repository holding the hook's cwd, or the cwd itself outside a repository.
+// Both spellings of each path are compared, since a temp root is often a symlink (/tmp, /var on macOS).
+function projectFileFilter(cwd) {
+  const root = discoverRepositoryRoot(cwd) ?? cwd;
+  const roots = [...new Set([resolve(root), resolvedPath(root)])];
+  return (filePath) => [...new Set([resolve(filePath), resolvedPath(filePath)])]
+    .some((candidate) => roots.some((base) => isInside(base, candidate)));
+}
+
+function isInside(base, candidate) {
+  const offset = relative(base, candidate);
+  return offset === "" || (!offset.startsWith("..") && !isAbsolute(offset));
+}
+
+// realpath of the deepest existing ancestor, so a file that is about to be created still resolves.
+function resolvedPath(path) {
+  let current = resolve(path);
+  const tail = [];
+  for (;;) {
+    try { return join(realpathSync.native(current), ...tail); } catch { /* climb */ }
+    const parent = dirname(current);
+    if (parent === current) return resolve(path);
+    tail.unshift(basename(current));
+    current = parent;
+  }
 }
 
 // Maps Claude Code (Write, Edit, MultiEdit) and Codex (write, edit, multi_edit, multiedit, apply_patch) payloads to the
