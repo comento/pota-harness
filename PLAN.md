@@ -4,8 +4,6 @@
 
 ## Active Plans
 
-- [release-2.14.0](docs/plan/release-2.14.0.md): dev PR #87(DAG 터미널 압축 카드) 병합과 2.14.0 릴리스
-
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -14,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [release-2.14.0](docs/plan/release-2.14.0.md): dev PR #87(DAG 터미널 압축 카드) 병합과 2.14.0 릴리스
 - [dag-terminal-compact](docs/plan/dag-terminal-compact.md): DAG 터미널 패널 압축 카드와 자식별 연결선(앱 SVG 불변)
 - [github-issues-88-92](docs/plan/github-issues-88-92.md): 열린 GitHub 이슈 5건(#88~#92: 훅 주입량, 서브에이전트 Stop, 백그라운드 대기, 저장소 밖 주석 검사, `!` 명령 인용)을 확인해 2.13.1로 반영했습니다.
 - [stored-format-readers-question](docs/plan/stored-format-readers-question.md): 저장 파일 독자를 기본안이 아니라 질문으로 묻기
@@ -33,4 +32,3 @@
 - [capsule-delivery-experiment-2](docs/plan/capsule-delivery-experiment-2.md): idle 캡슐 전달 방식 2차 실험(큰 요청·긴 세션)과 최종 수정 방안, 릴리스 없음
 - [capsule-delivery-experiment](docs/plan/capsule-delivery-experiment.md): idle 캡슐 전달 방식(매 프롬프트 대 세션 시작 1회) 측정 실험, 릴리스 없음
 - [progress-roadmap-evidence](docs/plan/progress-roadmap-evidence.md): 진행 보고를 로드맵·끝난 task·증거·다음 task 블록으로, `goal verify --artifact`, `2.10.1` 릴리스
-- [progress-report-and-ownerless-goal](docs/plan/progress-report-and-ownerless-goal.md): 소유자 없는 goal의 Stop 완화, 요청 항목 축소 고지, `Pota progress:` 진행 줄과 UI 시연 규칙, `2.10.0` 릴리스
