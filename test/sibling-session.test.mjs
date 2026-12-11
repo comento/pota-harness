@@ -104,3 +104,18 @@ test("an edit-tool call also announces the other session, and unreadable transcr
     assert.equal(context(await run("post-tool-use", edit)), PEER);
   });
 });
+
+test("a shell command typed with the ! prefix is never quoted as the other session's request", async (t) => {
+  await withCheckout(async (checkout) => {
+    if (!checkout) return t.skip("git is not available");
+    const { sibling, run } = checkout;
+    const idle = context(await run("user-prompt-submit"));
+    const shell = [user("<bash-input>node tool.mjs --color</bash-input>"), user("<bash-stdout>ok</bash-stdout><bash-stderr></bash-stderr>"), assistant("end_turn")].join("\n");
+    await sibling("shell.jsonl", shell, 5_000);
+    assert.equal(context(await run("user-prompt-submit")), idle, "bash mode input is not a request");
+    await sibling("bang.jsonl", [user("! node tool.mjs --color"), user("  !ls"), assistant("end_turn")].join("\n"), 6_000);
+    assert.equal(context(await run("user-prompt-submit")), idle, "a prompt that is only a ! command is not a request");
+    await sibling("later.jsonl", [user("! node tool.mjs --color"), user("Show amounts with a thousands separator"), assistant("end_turn")].join("\n"), 7_000);
+    assert.equal(context(await run("user-prompt-submit")), `${idle}\n${PEER}`, "the first typed request after it is used");
+  });
+});

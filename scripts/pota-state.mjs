@@ -10,7 +10,7 @@ import {
 } from "./pota-state-context.mjs";
 import { continuationReason, detectCompletionClaim, detectUnverifiedLeftover, stopAllowedMessage, stopHookOutput } from "./pota-state-hook.mjs";
 import { initializeProject } from "./pota-state-init.mjs";
-import { evaluateStop, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
+import { evaluateStop, inFlightAgentTasks, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
 import {
   mainModelGateEnabled, readGoalState, readHookGuard, readStopGuard, syncMainModelRecord, writeHookGuard, writeStopGuard,
 } from "./pota-goal-state.mjs";
@@ -162,6 +162,15 @@ export async function runStateResult(event = "manual", {
       subagent: event === "subagent-stop",
       agentId: payload?.agent_id,
     });
+    // The completion notice of a background agent arrives only after the turn ends, so blocking here would make the
+    // session poll or spin. Nothing is written: the next stop without background work is judged as before.
+    const waiting = gate.block && event === "stop" ? inFlightAgentTasks(payload) : 0;
+    if (waiting > 0) {
+      const message = ko
+        ? `Pota 종료 게이트: 백그라운드 에이전트 작업 ${waiting}개를 기다리는 중입니다. 목표 "${state.goal.title}"는 아직 active이며 결과가 돌아오면 이어집니다.`
+        : `Pota stop gate: waiting on ${waiting} background agent task${waiting === 1 ? "" : "s"}; goal "${state.goal.title}" is still active and resumes when it reports back.`;
+      return { status: 0, message, hookOutput: { continue: true, systemMessage: message } };
+    }
     // A goal nobody owns blocks each session once per revision; the repeat is allowed so an unrelated session can end.
     const unownedSession = gate.block && event === "stop" ? unownedStopSession(state, payload) : null;
     if (unownedSession && await alreadyBlockedUnowned(resolvedRoot, state, unownedSession)) {
@@ -426,7 +435,8 @@ function readSessionRecord(text) {
     if (request !== null || entry.type !== "user" || entry.isMeta) continue;
     const content = entry.message?.content;
     const typed = typeof content === "string" ? content : Array.isArray(content) ? content.find((block) => block?.type === "text")?.text : null;
-    if (typeof typed === "string" && typed.trim().length > 0 && !typed.trimStart().startsWith("<")) {
+    // "<" opens a host wrapper (slash command, bash-mode input and output); "!" is a shell command sent as a prompt.
+    if (typeof typed === "string" && typed.trim().length > 0 && !/^[<!]/.test(typed.trimStart())) {
       request = typed.replace(/\s+/g, " ").trim().slice(0, SIBLING_REQUEST_CHARS);
     }
   }
