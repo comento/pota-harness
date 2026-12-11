@@ -12,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [dag-terminal-compact](docs/plan/dag-terminal-compact.md): DAG 터미널 패널 압축 카드와 자식별 연결선(앱 SVG 불변)
 - [stored-format-readers-question](docs/plan/stored-format-readers-question.md): 저장 파일 독자를 기본안이 아니라 질문으로 묻기
 - [sibling-session-awareness](docs/plan/sibling-session-awareness.md): 같은 체크아웃의 다른 세션 알기와 저장 파일 독자 묻기
 - [decision-record-followups](docs/plan/decision-record-followups.md): 재측정에서 남은 약점 수정(코드 전 확인 조건, 기록 일관성, 셸 편집 집계)
@@ -31,4 +32,3 @@
 - [progress-roadmap-evidence](docs/plan/progress-roadmap-evidence.md): 진행 보고를 로드맵·끝난 task·증거·다음 task 블록으로, `goal verify --artifact`, `2.10.1` 릴리스
 - [progress-report-and-ownerless-goal](docs/plan/progress-report-and-ownerless-goal.md): 소유자 없는 goal의 Stop 완화, 요청 항목 축소 고지, `Pota progress:` 진행 줄과 UI 시연 규칙, `2.10.0` 릴리스
 - [ui-designer-agent](docs/plan/ui-designer-agent.md): 프론트엔드 초안·UI 전담 `ui-designer` 에이전트 추가, 8개 README 갱신 및 `2.9.0` 릴리즈
-- [release-2.8.1](docs/plan/release-2.8.1.md): Antigravity 모델 리스트 매핑 갱신 2.8.1 버전 범프 및 dev→main 배포·태그 릴리스

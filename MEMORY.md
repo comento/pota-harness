@@ -11,6 +11,10 @@
 - [policy-surfaces](docs/memory/policy-surfaces.md): 정책 문구를 바꿀 때 함께 고칠 표면 지도(skill·agent·template·manifest·defaultPrompt·README)와 바이트 예산. 문구 변경 전에 읽는다.
 - [release-process](docs/memory/release-process.md): 버전 표면 4개, dev→main PR 승격(main 병합이 배포), 병합 뒤 호스트별 확인, 1.5.0 안내 릴리스와 npm 인증. 릴리스 전에 읽는다.
 
+## Decisions
+
+- DAG 터미널 패널(`hooks/dag-term.mjs`) 개선은 Claude 앱(데스크톱·모바일·VS Code)의 SVG 그래프 출력을 바꾸지 않는다. 이유: 사용자가 앱 그래프를 기준으로 삼고 있고 터미널만 투박하다고 판단했다(2026-12-11, `docs/plan/dag-terminal-compact.md`).
+
 ## Policy
 
 - Always start work from the `dev` branch.
