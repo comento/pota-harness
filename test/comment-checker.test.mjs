@@ -119,6 +119,31 @@ test("configuration files are not checked; code files still are", { skip: !posix
   });
 });
 
+test("files outside the repository of the hook's cwd are not checked and start no download", { skip: !posix }, async () => {
+  await withHome(async ({ env, project, home }) => {
+    await fakeChecker(env, { exit: 2, message: "COMMENT DETECTED" });
+    const write = (filePath, cwd = project) => ({
+      session_id: sessionId, cwd, hook_event_name: "PostToolUse", tool_name: "Write",
+      tool_input: { file_path: filePath, content: '"""One-off analysis."""\n' }, tool_response: { success: true },
+    });
+    const scratch = join(home, "scratchpad");
+    await mkdir(join(project, "src"), { recursive: true });
+    await mkdir(scratch, { recursive: true });
+    assert.equal(await checkPostToolUse(write(join(scratch, "analyze.py")), { env }), null, "a session scratch file");
+    assert.equal(await checkPostToolUse(write(join(project, "..", "scratchpad", "analyze.py")), { env }), null, "a path that climbs out");
+    assert.equal(await checkPostToolUse(write(`${project}-other/a.py`), { env }), null, "a sibling directory sharing the prefix");
+    assert.match((await checkPostToolUse(write(join(project, "src", "a.py")), { env })).reason, /COMMENT DETECTED/);
+    assert.match((await checkPostToolUse(write(join(project, "src", "a.py"), join(project, "src")), { env })).reason, /COMMENT DETECTED/, "cwd below the root");
+    assert.match((await checkPostToolUse(write(join(await realpath(project), "new", "b.py")), { env })).reason, /COMMENT DETECTED/, "the resolved spelling of the root");
+    assert.match((await checkPostToolUse(write(join(scratch, "analyze.py"), scratch), { env })).reason, /COMMENT DETECTED/, "outside any repository the cwd is the root");
+
+    await rm(commentCheckerPaths(env).binary);
+    const recorder = spawnRecorder();
+    assert.equal(await checkPostToolUse(write(join(scratch, "analyze.py")), { env, spawn: recorder.spawn, autoFetch: true }), null);
+    assert.equal(recorder.calls.length, 0);
+  });
+});
+
 test("another comment check hook in the Claude Code settings wins over the check and the download", { skip: !posix }, async () => {
   await withHome(async ({ env, project, home }) => {
     await fakeChecker(env, { exit: 2, message: "COMMENT DETECTED" });

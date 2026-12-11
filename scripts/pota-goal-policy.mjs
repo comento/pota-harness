@@ -46,7 +46,7 @@ export function evaluateStop(state, { subagent = false, agentId } = {}) {
     if (!assigned) return { block: false };
     return {
       block: true,
-      reason: `Pota task ${assigned.id} (${assigned.title}) is assigned to this subagent and is ${assigned.status}. Continue only this assigned task, record a successful evidence record, then hand off.${effortWarning([assigned])}`,
+      reason: `Pota task ${assigned.id} (${assigned.title}) is assigned to this subagent and is ${assigned.status}. Finish only this assigned task, then hand off with a final report; the orchestrator records the evidence.${effortWarning([assigned])}`,
     };
   }
   if (active.length > 1) {
@@ -60,6 +60,18 @@ export function evaluateStop(state, { subagent = false, agentId } = {}) {
     block: true,
     reason: `Pota goal "${state.goal.title}" is active. Continue current task ${task.id} (${task.title}); its status is ${task.status}. Record a successful evidence record before marking it complete.${WAITING}${TRIAGE_EXIT}${effortWarning(active)}`,
   };
+}
+
+// Background work Claude Code reports to the Stop hook (`background_tasks`) that wakes the session when it ends.
+// Only agent work counts: a background shell such as a dev server never ends and would hold the gate open.
+const WAITABLE_BACKGROUND_TYPES = new Set(["subagent", "workflow", "teammate"]);
+const ENDED_BACKGROUND_STATUSES = new Set(["completed", "failed", "killed", "cancelled", "canceled", "stopped", "done", "error"]);
+
+export function inFlightAgentTasks(payload) {
+  const tasks = Array.isArray(payload?.background_tasks) ? payload.background_tasks : [];
+  return tasks.filter((item) => item !== null && typeof item === "object"
+    && typeof item.type === "string" && WAITABLE_BACKGROUND_TYPES.has(item.type.trim().toLowerCase())
+    && !(typeof item.status === "string" && ENDED_BACKGROUND_STATUSES.has(item.status.trim().toLowerCase()))).length;
 }
 
 // Delegated work must record the effort the host applied; flag assigned tasks whose effort source is still empty.
