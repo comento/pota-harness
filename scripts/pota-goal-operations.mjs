@@ -10,7 +10,7 @@ import {
 } from "./pota-model-tier.mjs";
 import { planHasCompletedDesign, recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
 import {
-  REPLAN_STEER_VALUES, designSourcePlan, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, validSteerKind,
+  REPLAN_STEER_VALUES, designSourcePlan, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, triageGateError, validSteerKind,
   writeSteeringEntriesUnlocked,
 } from "./pota-goal-steering.mjs";
 import {
@@ -149,7 +149,7 @@ function applyGoalTransition(state, nextStatus, blocker, root) {
 export async function setTaskStatus(rootOrOptions = {}, maybeOptions) {
   const {
     root = process.cwd(), taskId, status, blocker, reason, approveGate = false, effortWaiver, designWaiver, mainModelWaiver,
-    sessionId = null, mainModelGate = true, modelCeiling = null, requestBriefWaiver,
+    sessionId = null, mainModelGate = true, modelCeiling = null, requestBriefWaiver, triageGapWaiver,
   } = normalizeRootOptions(rootOrOptions, maybeOptions);
   if (typeof approveGate !== "boolean") throw new Error("approveGate must be a boolean");
   const ceiling = validCeiling(modelCeiling);
@@ -167,6 +167,8 @@ export async function setTaskStatus(rootOrOptions = {}, maybeOptions) {
   if (normalizedMainModelWaiver !== null && nextStatus !== "completed") throw new Error("--allow-main-model applies only when completing a task");
   const normalizedBriefWaiver = optionalText(requestBriefWaiver, "requestBriefWaiver");
   if (normalizedBriefWaiver !== null && nextStatus !== "completed") throw new Error("--allow-no-request-brief applies only when completing a task");
+  const normalizedTriageWaiver = optionalText(triageGapWaiver, "triageGapWaiver");
+  if (normalizedTriageWaiver !== null && nextStatus !== "completed") throw new Error("--allow-triage-gap applies only when completing a task");
   return mutateGoal(root, async (state) => {
     assertGoalMutable(state);
     const task = taskById(state, normalizedTaskId);
@@ -186,6 +188,10 @@ export async function setTaskStatus(rootOrOptions = {}, maybeOptions) {
       await ensureHeavyDesignRecorded(state, task, { root, ceiling });
       if (normalizedBriefWaiver === null && task.requiredEvidence.includes("triageDecision")) {
         const message = requestBriefGateError(root, state.goal.planId, task.id);
+        if (message) throw new Error(message);
+      }
+      if (normalizedTriageWaiver === null && task.requiredEvidence.includes("triageDecision")) {
+        const message = triageGateError(root, state, task.id);
         if (message) throw new Error(message);
       }
       ensureTaskCanComplete(state, task, root);
@@ -216,14 +222,23 @@ export async function replanGoal({ root = process.cwd(), tasks, steer, reason } 
     }
     const entries = steerGiven ? readSteeringEntries(root, state.goal.id) : [];
     const entry = steerGiven ? prepareSteeringEntry({ root, state, entries, kind: normalizedSteer, reason, replan: true }) : null;
-    const completedTasks = state.tasks.filter((task) => task.status === "completed");
+    // Triage splits the work before it completes, so an active planning task survives the replan with its receipts
+    // unless the new list names the same id.
+    const replacedIds = new Set(tasks.map((task) => (typeof task === "string" ? null : task?.id)).filter(Boolean));
+    const keeps = (task) => task.status === "completed"
+      || (task.status === "active" && task.requiredEvidence.includes("triageDecision") && !replacedIds.has(task.id));
+    const completedTasks = state.tasks.filter(keeps);
     const completedIds = new Set(completedTasks.map((task) => task.id));
     const replacementTasks = normalizeTaskList(
       tasks.map((task) => (typeof task === "string" ? task : { ...task, status: undefined, blocker: undefined })),
       completedTasks,
     );
     for (const task of replacementTasks) {
-      if (completedIds.has(task.id)) throw new Error(`Replanned task conflicts with completed task id: ${task.id}`);
+      if (!completedIds.has(task.id)) continue;
+      const kept = completedTasks.find((item) => item.id === task.id);
+      throw new Error(kept.status === "completed"
+        ? `Replanned task conflicts with completed task id: ${task.id}`
+        : `Replanned task conflicts with the active planning task id: ${task.id}; give the new task its own id`);
     }
     state.tasks = [...completedTasks, ...replacementTasks];
     assertTaskGraph(state.tasks);

@@ -74,5 +74,6 @@ There is no plan, so if any assumption exists, state the interpretation and assu
 ## Enforced by the CLI
 
 - Completing a task that requires `triageDecision` is refused until `Original request`, `Interpreted outcome`, `End state`, `Prior records`, `Assumptions`, and `Implicit requirements` are filled; bypass: `--allow-no-request-brief <reason>`.
+- Completing that task is also refused while the plan's selected path and task ids disagree with the goal roadmap or a remaining task has no `route` (`planning-rules.md`, triage gate); bypass: `--allow-triage-gap <reason>`.
 - `goal replan` against a plan file requires `--steer` and `--reason`.
 - The n-th steering needs an `S<n> (<kind>): <text>` line in `Steering log` whose kind equals the command's kind and whose text is not a placeholder; the second steering or a `redirect` also needs a filled `Current request (as of S<n>)`. Otherwise the command is refused and nothing changes.

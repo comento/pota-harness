@@ -35,7 +35,7 @@ import { readyTasks } from "./pota-goal-operations-mutations.mjs";
 import { currentTask } from "./pota-goal-policy.mjs";
 import { MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
 
-export function contextResult({ ko, state, event, index = null }) {
+export function contextResult({ ko, state, event, index = null, prompt = "unknown" }) {
   const base = kernelBase(ko);
   const memory = event === "session-start" ? memoryBlock(ko, index?.memory) : "";
   // Idle rules ride SessionStart once (hosts rerun it after compaction); every idle prompt carries one line only.
@@ -84,22 +84,33 @@ export function contextResult({ ko, state, event, index = null }) {
     : (ko
       ? `현재: ${taskId} (${taskTitle}). 바인딩된 증거 뒤에만 완료하세요.`
       : `Current: ${taskId} (${taskTitle}). Complete only after bound evidence.`);
-  const resume = event === "user-prompt-submit"
-    ? (taskId.length > 48
-      ? (ko
-        ? "곁가지 질문·조향 뒤 위의 정확한 task를 재개하고 최종 검토까지 진행하세요(일시정지·중단·전환 요청 제외)."
-        : "After side questions or steers, resume that exact task; advance to final review unless paused, stopped, or switched.")
-      : (ko
-        ? `곁가지 질문·조향 뒤 ${taskId}를 재개하고 남은 task를 최종 검토까지 진행하세요(일시정지·중단·전환 요청 제외).`
-        : `After a side question or steer, resume ${taskId}, then advance remaining tasks to final review unless asked to pause, stop, or switch.`))
-    : "";
-  const baseMessage = [
-    activeHeader,
-    taskRoadmap(ko, state),
-    showTask ? continuation : "",
-    parallelLine(ko, state),
-    showTask ? resume : "",
-  ].filter(Boolean).join("\n");
+  const exact = taskId.length > 48;
+  const resumeTask = exact
+    ? (ko
+      ? "곁가지 질문·조향 뒤 위의 정확한 task를 재개하고 최종 검토까지 진행하세요(일시정지·중단·전환 요청 제외)."
+      : "After side questions or steers, resume that exact task; advance to final review unless paused, stopped, or switched.")
+    : (ko
+      ? `곁가지 질문·조향 뒤 ${taskId}를 재개하고 남은 task를 최종 검토까지 진행하세요(일시정지·중단·전환 요청 제외).`
+      : `After a side question or steer, resume ${taskId}, then advance remaining tasks to final review unless asked to pause, stop, or switch.`);
+  // A prompt the user typed may be a steer, and recording it comes before resuming: the longest form that fits the
+  // capsule budget wins, down to the plain resume sentence. A host wrapper (task notification, hand-back, shell
+  // command) is no steer and gets no sentence; a payload without prompt text keeps the plain form.
+  const target = exact ? (ko ? "위의 정확한 task" : "that exact task") : taskId;
+  const steerForms = ko
+    ? [
+      `조향(범위·가정·end state 변경)이면 먼저 plan의 Steering log S<n>에 적고 goal steer나 goal replan --steer로 기록하세요. 그 뒤나 곁가지 질문 뒤에는 ${target}를 재개해 최종 검토까지 진행하세요(일시정지·중단·전환 제외).`,
+      `조향이면 먼저 goal steer나 goal replan --steer로 기록하세요. 그 뒤나 곁가지 질문 뒤에는 ${target}를 재개해 최종 검토까지 진행하세요(일시정지·중단·전환 제외).`,
+    ]
+    : [
+      `If this steers scope, an assumption, or the end state, first log S<n> in the plan and run goal steer or goal replan --steer. After that or a side question, resume ${target} to final review unless paused, stopped, or switched.`,
+      `A steer? Record it first: goal steer or goal replan --steer. After that or a side question, resume ${target} to final review unless paused, stopped, or switched.`,
+    ];
+  const body = [activeHeader, taskRoadmap(ko, state), showTask ? continuation : "", parallelLine(ko, state)].filter(Boolean).join("\n");
+  const fits = (line) => body.length + 1 + line.length <= contextLimits.activePromptCapsule;
+  const resume = event !== "user-prompt-submit" || prompt === "wrapper"
+    ? ""
+    : (prompt === "user" ? steerForms.find(fits) ?? resumeTask : resumeTask);
+  const baseMessage = showTask && resume ? `${body}\n${resume}` : body;
   const gateNote = approvalGateLine(ko, gatedReady, baseMessage.length);
   const message = gateNote ? `${baseMessage}\n${gateNote}` : baseMessage;
   return contextHookResult({ event, message: withBlocks(message, memory) });

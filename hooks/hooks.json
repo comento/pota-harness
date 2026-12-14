@@ -26,7 +26,7 @@
     ],
     "PostToolUse": [
       {
-        "matcher": "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit)$",
+        "matcher": "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit|Agent|Task)$",
         "hooks": [
           {
             "type": "command",

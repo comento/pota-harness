@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { message } from "../scripts/pota.mjs";
 import { DOCTOR_USAGE } from "../scripts/pota-doctor.mjs";
 import { MIGRATION_USAGE } from "../scripts/pota-legacy-migration.mjs";
+import { goalCommandUsage } from "../scripts/pota-goal-cli.mjs";
 
 const rootCli = resolve("scripts", "pota.mjs");
 const toolcheckCli = resolve("scripts", "pota-toolcheck.mjs");
@@ -180,12 +181,15 @@ const goalUsage = [
   "Usage: pota goal <start|status|ready|stats|task|gate|retry|replan|steer|claim|assign|receipt|verify|finish|pause|resume|block|cancel|complete> [options] [--root PATH]",
   "Note: --criteria (completionCriteria) is advisory and is not enforced; completion is gated only by required evidence.",
   "Request Brief: completing a triageDecision task (goal task --status completed, goal finish) needs a filled \"## Request Brief\" in a plan file; bypass with --allow-no-request-brief <reason>.",
+  "Triage gate: completing a triageDecision task needs the plan's \"Selected path\" and task ids to match the goal roadmap, with a route on every remaining task; bypass with --allow-triage-gap <reason>.",
   "Steering: goal steer --kind <correction|addition|redirect> --reason <text>; with a plan file, goal replan needs --steer <correction|addition|redirect|none> --reason <text>.",
   "Approval gate: goal gate --task <id> --on|--off [--reason <text>]; activate a gated task with goal task --status active --approve-gate.",
   "Cancel: goal cancel [--reason <text>] closes the goal and records the reason in the goal history.",
   "Retry: goal retry --task <id> returns a blocked task to pending, clears its dispatch record and receipts, and reactivates a goal that task blocking had blocked.",
+  "Options of one command: pota goal <command> --help.",
   "",
 ].join("\n");
+const commandUsage = (command) => `${goalCommandUsage(command)}\n`;
 
 async function withIsolatedCli(operation) {
   const sandbox = await mkdtemp(join(tmpdir(), "pota-cli-contract-"));
@@ -290,14 +294,14 @@ test("every locale's usage names the 2.0.0 command list", () => {
 test("goal and task --help print usage with the advisory criteria notice and exit 0 without reading state", async () => {
   await withIsolatedCli(async ({ root, stateHome, env }) => {
     // A fresh Pota home stays empty: help creates no state.
-    for (const args of [
-      ["goal", "--help"],
-      ["goal", "start", "--help", "--root", root],
-      ["goal", "start", "--goal", "--help"],
-      ["task", "--help"],
-      ["task", "complete", "first", "--help", "--root", root],
+    for (const [args, stdout] of [
+      [["goal", "--help"], goalUsage],
+      [["goal", "start", "--help", "--root", root], commandUsage("start")],
+      [["goal", "start", "--goal", "--help"], commandUsage("start")],
+      [["task", "--help"], commandUsage("task")],
+      [["task", "complete", "first", "--help", "--root", root], commandUsage("task")],
     ]) {
-      assertExit(run(rootCli, args, { env }), { status: 0, stdout: goalUsage, stderr: "" });
+      assertExit(run(rootCli, args, { env }), { status: 0, stdout, stderr: "" });
     }
     assert.deepEqual(await listTree(stateHome), []);
     assert.deepEqual(await listTree(root), []);
@@ -310,12 +314,12 @@ test("goal and task --help print usage with the advisory criteria notice and exi
     await writeFile(join(stateHome, statePath), "{corrupt\n");
     assert.equal(run(rootCli, ["goal", "status", "--root", root], { env }).status, 1);
     const treeBefore = await listTree(stateHome);
-    for (const args of [
-      ["goal", "status", "--help", "--root", root],
-      ["goal", "complete", "--root", root, "--help"],
-      ["task", "status", "--help", "--root", root],
+    for (const [args, stdout] of [
+      [["goal", "status", "--help", "--root", root], commandUsage("status")],
+      [["goal", "complete", "--root", root, "--help"], commandUsage("complete")],
+      [["task", "status", "--help", "--root", root], commandUsage("task")],
     ]) {
-      assertExit(run(rootCli, args, { env }), { status: 0, stdout: goalUsage, stderr: "" });
+      assertExit(run(rootCli, args, { env }), { status: 0, stdout, stderr: "" });
     }
     assert.equal(await readFile(join(stateHome, statePath), "utf8"), "{corrupt\n");
     assert.deepEqual(await listTree(stateHome), treeBefore);

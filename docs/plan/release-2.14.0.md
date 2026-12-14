@@ -125,12 +125,19 @@
 
 ## Evidence
 
+- Tests: `npm run check` 675개 통과(충돌 해결 뒤와 버전 변경 뒤 각각).
+- Module acceptance / Surface integration: `release-prep` — `node --test test/contract-parity.test.mjs test/plugin-manifests.test.mjs`, `npm run check`.
+- `deliver`: comento/pota-harness#87(head `9f6a02b`, `dev`를 합쳐 `PLAN.md` 충돌 해결, 검사 8개 성공 뒤 `dev` 병합), comento/pota-harness#96(버전 2.14.0, head `278bccc`, 검사 8개 성공 뒤 `dev` 병합), comento/pota-harness#97(`dev`→`main`, head `3f1ef34`, 검사 8개 성공 뒤 병합, 병합 커밋 `6cca3fb`), 태그 `v2.14.0`(`6cca3fb`). 로컬 설치본: Claude Code 2.13.1→2.14.0, Antigravity 2.13.1→2.14.0, 두 사본의 `pota doctor` 버전 2.14.0. `main`은 이 마감 PR로 `dev`에 되합쳤다.
+- Memory promotion: none: 절차는 `docs/memory/release-process.md`와 같고 새 사실이 없다.
+- Rule candidates: none
+- Verification pass count: 1
+
 ## Status
 
 - [x] Planned
-- [ ] Dry-run or check passed, or not applicable was recorded
-- [ ] Implemented
-- [ ] Module acceptance passed
-- [ ] Surface integration passed
-- [ ] Reviewed
-- [ ] Goal completed, or an explicit paused/blocked/cancelled reason was recorded
+- [x] Dry-run or check passed, or not applicable was recorded
+- [x] Implemented
+- [x] Module acceptance passed
+- [x] Surface integration passed
+- [x] Reviewed
+- [x] Goal completed, or an explicit paused/blocked/cancelled reason was recorded

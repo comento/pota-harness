@@ -37,11 +37,13 @@ export function readPlanText(root, planId) {
   }
 }
 
-// Lines of the "## Request Brief" section (up to the next "## " heading), ignoring everything inside code fences.
-function requestBriefLines(text) {
+// Lines of one "## <heading>" section (up to the next "## " heading), ignoring everything inside code fences;
+// null when the plan has no such section.
+function sectionLines(text, heading) {
   const lines = [];
   let inFence = false;
   let inSection = false;
+  let found = false;
   for (const line of text.split(/\r?\n/)) {
     if (/^\s*(```|~~~)/.test(line)) {
       inFence = !inFence;
@@ -50,12 +52,68 @@ function requestBriefLines(text) {
     if (inFence) continue;
     if (/^##\s/.test(line)) {
       if (inSection) break;
-      inSection = /^##\s+Request Brief\s*$/.test(line);
+      inSection = line.replace(/^##\s+/, "").trim() === heading;
+      found ||= inSection;
       continue;
     }
     if (inSection) lines.push(line);
   }
-  return lines;
+  return found ? lines : null;
+}
+
+function requestBriefLines(text) {
+  return sectionLines(text, "Request Brief") ?? [];
+}
+
+// The route the plan selected: "light" or "heavy"; null while the line is missing or still names both (the template).
+function selectedPath(triageLines) {
+  const line = triageLines.find((item) => /^\s*[-*]\s*Selected path\s*:/i.test(item));
+  if (!line) return null;
+  // The value opens with the path; a rationale after it may name the other one ("Light Path. No Heavy signal.").
+  // The template's undecided "Light Path or Heavy Path" selects nothing.
+  const match = /^\W*(light|heavy)\b(?:\s+path\b)?(.*)$/i.exec(line.slice(line.indexOf(":") + 1));
+  if (!match || /^\s*(?:or|and|\/|\||→|->)\s*(?:light|heavy)\b/i.test(match[2])) return null;
+  return match[1].toLowerCase();
+}
+
+// Task ids the plan names: "- Task ID: `id`" lines and the first cell of the "## Agent Assignments" table.
+function planTaskIds(text) {
+  const ids = new Set();
+  let inFence = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (/^\s*(```|~~~)/.test(line)) {
+      inFence = !inFence;
+      continue;
+    }
+    if (inFence) continue;
+    const match = line.match(/^\s*[-*]\s*Task ID\s*:\s*`([^`]+)`/i);
+    if (match) ids.add(match[1].trim());
+  }
+  for (const line of sectionLines(text, "Agent Assignments") ?? []) {
+    const match = line.match(/^\s*\|\s*`([^`]+)`\s*\|/);
+    if (match) ids.add(match[1].trim());
+  }
+  return [...ids].filter((id) => id.length > 0 && !/[<>\s]/.test(id));
+}
+
+// Triage gate: null when the plan cannot be inspected or has no "## Complexity Triage" section (a plan that does not
+// use the template), or when the plan's route and task list agree with the goal roadmap; else what disagrees.
+export function triageGateError(root, state, taskId) {
+  const text = readPotaPlanText(root, state.goal.planId);
+  if (text === null) return null;
+  const triage = sectionLines(text, "Complexity Triage");
+  if (triage === null) return null;
+  const problems = [];
+  const path = selectedPath(triage);
+  if (path === null) problems.push("\"Selected path:\" under \"## Complexity Triage\" does not open with Light Path or Heavy Path");
+  const roadmap = new Set(state.tasks.map((task) => task.id));
+  const missing = planTaskIds(text).filter((id) => !roadmap.has(id));
+  if (missing.length > 0) problems.push(`the plan names tasks the goal roadmap lacks: ${missing.join(", ")}`);
+  const unrouted = state.tasks.filter((task) => task.id !== taskId && task.status !== "completed" && !task.route).map((task) => task.id);
+  if (unrouted.length > 0) problems.push(`tasks without a route: ${unrouted.join(", ")}`);
+  if (path === "heavy" && !state.tasks.some((task) => task.route === "heavy")) problems.push("the plan selects Heavy Path but no task has route \"heavy\"");
+  if (problems.length === 0) return null;
+  return `Task ${taskId} cannot complete: ${state.goal.planId} and the goal roadmap disagree: ${problems.join("; ")}. Fix the plan, then make the roadmap match it before completing (the active ${taskId} stays): goal replan --steer none --reason <text> --tasks '[{"id":"<task-id>","title":"<title>","route":"<light|heavy>","dependsOn":["${taskId}"],"writeScope":["<path>"]}]'; or complete with --allow-triage-gap <reason>`;
 }
 
 const indentOf = (line) => line.length - line.trimStart().length;

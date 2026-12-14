@@ -12,11 +12,60 @@ const GOAL_USAGE = [
   `Usage: pota goal <${GOAL_COMMANDS.join("|")}> [options] [--root PATH]`,
   "Note: --criteria (completionCriteria) is advisory and is not enforced; completion is gated only by required evidence.",
   "Request Brief: completing a triageDecision task (goal task --status completed, goal finish) needs a filled \"## Request Brief\" in a plan file; bypass with --allow-no-request-brief <reason>.",
+  "Triage gate: completing a triageDecision task needs the plan's \"Selected path\" and task ids to match the goal roadmap, with a route on every remaining task; bypass with --allow-triage-gap <reason>.",
   "Steering: goal steer --kind <correction|addition|redirect> --reason <text>; with a plan file, goal replan needs --steer <correction|addition|redirect|none> --reason <text>.",
   "Approval gate: goal gate --task <id> --on|--off [--reason <text>]; activate a gated task with goal task --status active --approve-gate.",
   "Cancel: goal cancel [--reason <text>] closes the goal and records the reason in the goal history.",
   "Retry: goal retry --task <id> returns a blocked task to pending, clears its dispatch record and receipts, and reactivates a goal that task blocking had blocked.",
+  "Options of one command: pota goal <command> --help.",
 ].join("\n");
+
+// Spellings kept for compatibility; help and error hints show only the canonical option.
+const OPTION_ALIASES = new Set(["exitCode", "exit", "goalId", "evidencePolicy"]);
+const BOOLEAN_OPTIONS = new Set(["quiet", "history", "on", "off", "approve-gate"]);
+const OPTION_VALUES = {
+  task: "<task-id>",
+  kind: "<kind>",
+  status: "<pending|active|completed|blocked>",
+  steer: "<correction|addition|redirect|none>",
+  tasks: "'<JSON array>'",
+  watch: "<path|path>",
+  "exit-code": "<n>",
+  "timeout-ms": "<ms>",
+  route: "<light|heavy>",
+  scope: "<task|goal>",
+};
+const COMMAND_NOTES = {
+  verify: [
+    "Runs the argv after -- without a shell and records one receipt per kind (--kind \"a|b\") for the task.",
+    "Example: pota goal verify --task triage-plan --kind \"planArtifact|triageDecision\" --watch \"docs/plan/<topic>.md\" -- grep -c \"decision-complete for implementation\" docs/plan/<topic>.md",
+  ],
+  receipt: ["Records a result that already ran; prefer goal verify, which runs the command and binds its output.", "Example: pota goal receipt --task <task-id> --kind moduleAcceptance --command \"npm test\" --exit-code 0"],
+  task: ["--status is required; goal task status [--task <task-id>] prints a task instead.", "Example: pota goal task --task <task-id> --status completed"],
+  replan: [
+    "Replaces the incomplete tasks; completed tasks and an active planning (triageDecision) task stay.",
+    "Example: pota goal replan --steer none --reason \"triage result\" --tasks '[{\"id\":\"api\",\"title\":\"API\",\"route\":\"light\",\"dependsOn\":[\"triage-plan\"],\"writeScope\":[\"src/api\"]}]'",
+  ],
+  steer: ["Records a user steering that keeps the task roadmap; one that adds or drops tasks uses goal replan --steer.", "Example: pota goal steer --kind correction --reason \"<what changed>\""],
+  assign: ["Example: pota goal assign --task <task-id> --agent <agent-id> --effort medium --effort-source host-option --route light"],
+};
+
+function optionSpec(key) {
+  return BOOLEAN_OPTIONS.has(key) ? `[--${key}]` : `[--${key} ${OPTION_VALUES[key] ?? "<value>"}]`;
+}
+
+function canonicalOptions(command) {
+  return [...allowedOptions(command)].filter((key) => !OPTION_ALIASES.has(key));
+}
+
+export function goalCommandUsage(command) {
+  const specific = canonicalOptions(command).filter((key) => key !== "root" && key !== "quiet").map(optionSpec);
+  const tail = command === "verify" ? " -- <tool> <arg> ..." : "";
+  return [
+    `Usage: pota goal ${command} ${[...specific, "[--root PATH]", "[--quiet]"].join(" ")}${tail}`,
+    ...(COMMAND_NOTES[command] ?? []),
+  ].join("\n");
+}
 
 export async function runGoalCli(args, {
   stdout = console.log,
@@ -35,7 +84,7 @@ export async function runGoalCli(args, {
   const version = beforeSeparator.includes("--version");
   if (help && version) throw new Error("--help and --version cannot be used together");
   if (help) {
-    stdout(GOAL_USAGE);
+    stdout(GOAL_COMMANDS.includes(command) ? goalCommandUsage(command) : GOAL_USAGE);
     return null;
   }
   if (version) {
@@ -58,6 +107,10 @@ export async function runGoalCli(args, {
   // The bypass is not stored in goal state; stderr and the plan's Evidence are its record.
   const reportMainModelWaiver = () => {
     if (mainModelWaiver !== undefined) stderr(`Pota warning: main-model gate bypassed for goal ${command}: ${mainModelWaiver}`);
+  };
+  const triageGapWaiver = options["allow-triage-gap"];
+  const reportTriageGapWaiver = () => {
+    if (triageGapWaiver !== undefined) stderr(`Pota warning: triage gate bypassed for goal ${command}: ${triageGapWaiver}`);
   };
   const requestBriefWaiver = options["allow-no-request-brief"];
   const reportRequestBriefWaiver = () => {
@@ -119,6 +172,7 @@ export async function runGoalCli(args, {
       designWaiver: options["allow-no-design-model"],
       mainModelWaiver,
       requestBriefWaiver,
+      triageGapWaiver,
       sessionId,
       mainModelGate,
       modelCeiling: modelCeiling(),
@@ -129,6 +183,7 @@ export async function runGoalCli(args, {
     if (taskLine && options.quiet) stdout(taskLine);
     reportMainModelWaiver();
     reportRequestBriefWaiver();
+    reportTriageGapWaiver();
     return state;
   }
   if (command === "gate") {
@@ -258,6 +313,7 @@ export async function runGoalCli(args, {
       effortWaiver: options["allow-inherited-effort"],
       mainModelWaiver,
       requestBriefWaiver,
+      triageGapWaiver,
       sessionId,
       mainModelGate,
       modelCeiling: modelCeiling(),
@@ -266,6 +322,7 @@ export async function runGoalCli(args, {
     if (options.quiet) stdout(finishProgressLine(state));
     reportMainModelWaiver();
     reportRequestBriefWaiver();
+    reportTriageGapWaiver();
     return state;
   }
   if (command === "ready") {
@@ -319,7 +376,7 @@ function parseArgs(args, command) {
   const options = {};
   const positional = [];
   const passthrough = [];
-  const booleanOptions = new Set(["quiet", "history", "on", "off", "approve-gate"]);
+  const booleanOptions = BOOLEAN_OPTIONS;
   const allowed = allowedOptions(command);
   const seenCanonicalOptions = new Set();
   for (let index = 0; index < args.length; index += 1) {
@@ -336,7 +393,9 @@ function parseArgs(args, command) {
     const equalsIndex = option.indexOf("=");
     const key = equalsIndex === -1 ? option : option.slice(0, equalsIndex);
     const inline = equalsIndex === -1 ? undefined : option.slice(equalsIndex + 1);
-    if (!allowed.has(key)) throw new Error(`Unknown option for ${command}: --${key}`);
+    if (!allowed.has(key)) {
+      throw new Error(`Unknown option for ${command}: --${key}. Options: ${canonicalOptions(command).map((name) => `--${name}`).join(", ")} (pota goal ${command} --help)`);
+    }
     const canonicalKey = canonicalOptionKey(key);
     if (seenCanonicalOptions.has(canonicalKey)) throw new Error(`--${canonicalKey} may only be provided once`);
     seenCanonicalOptions.add(canonicalKey);
@@ -370,7 +429,7 @@ function allowedOptions(command) {
   const byCommand = {
     start: ["goal", "plan", "tasks", "criteria", "requiredEvidence", "session", "evidencePolicy", "evidence-policy"],
     status: [],
-    task: ["task", "status", "reason", "allow-inherited-effort", "allow-no-design-model", "allow-main-model", "allow-no-request-brief", "approve-gate"],
+    task: ["task", "status", "reason", "allow-inherited-effort", "allow-no-design-model", "allow-main-model", "allow-no-request-brief", "allow-triage-gap", "approve-gate"],
     gate: ["task", "on", "off", "reason"],
     retry: ["task"],
     replan: ["tasks", "steer", "reason"],
@@ -379,7 +438,7 @@ function allowedOptions(command) {
     assign: ["task", "agent", "effort", "effort-source", "route", "allow-inherited-effort", "kind", "model", "model-source", "allow-no-design-model", "effective-model", "host"],
     receipt: ["task", "kind", "scope", "command", "exitCode", "exit-code", "exit", "timestamp", "goalId", "goal-id", "plan"],
     verify: ["task", "kind", "scope", "watch", "artifact", "timeout-ms"],
-    finish: ["watch", "artifact", "timeout-ms", "allow-inherited-effort", "allow-main-model", "allow-no-request-brief"],
+    finish: ["watch", "artifact", "timeout-ms", "allow-inherited-effort", "allow-main-model", "allow-no-request-brief", "allow-triage-gap"],
     stats: ["history", "limit"],
     ready: [],
     pause: [],
