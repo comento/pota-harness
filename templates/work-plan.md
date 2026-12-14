@@ -83,7 +83,7 @@ Describe the observable result.
   - Code checkpoint: `pending` until exact files/callers/tests are inspected; record the final route immediately before the first edit.
 - Route-change synchronization: before editing, evidence may change either route. Update the plan artifact, replace the incomplete repository goal task roadmap with `goal replan`, and update the native UI plan to the same stable task order, reviews, assignments, and required evidence before mutation.
 - Late promotion: after editing begins, a new Heavy Path signal promotes Light Path to Heavy Path. Stop further edits, mark affected evidence stale, synchronize all three roadmaps, run newly required review, and repeat the code checkpoint before resuming.
-- Heavy Path signals checked:
+- Heavy Path signals checked (judge what the change does; reusing existing code does not clear a signal; write the change weighed against each one, or `none: <reason>`):
   - New directory/module/layer:
   - New domain model/service/abstraction:
   - Security/auth/session:
