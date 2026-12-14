@@ -726,7 +726,7 @@ test("active goal context includes the ordered task roadmap and side-question re
     assert.match(context, /Work steps:\n1\. inspect \[active\] Inspect the issue/);
     assert.match(context, /2\. implement \[pending\] Implement the fix/);
     assert.match(context, /3\. verify \[pending\] Verify the result/);
-    assert.match(context, /After a side question or steer, resume inspect, then advance remaining tasks to final review/);
+    assert.match(context, /goal steer or goal replan --steer\. After that or a side question, resume inspect to final review/);
 
     const promptKo = await runStateResult("user-prompt-submit", {
       root,
@@ -735,7 +735,7 @@ test("active goal context includes the ordered task roadmap and side-question re
     });
     const contextKo = promptKo.hookOutput.hookSpecificOutput.additionalContext;
     assert.match(contextKo, /작업 단계:\n1\. inspect \[active\] Inspect the issue/);
-    assert.match(contextKo, /곁가지 질문·조향 뒤 inspect를 재개하고 남은 task를 최종 검토까지 진행/);
+    assert.match(contextKo, /goal steer나 goal replan --steer로 기록하세요\. 그 뒤나 곁가지 질문 뒤에는 inspect를 재개해 최종 검토까지 진행/);
   });
 });
 

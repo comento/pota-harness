@@ -140,6 +140,12 @@ export async function runStateResult(event = "manual", {
   if (event === "post-tool-use-failure") return modelFallbackResult({ ko, payload, host, now: mainModel.now, env: mainModel.env });
 
   if (event === "post-tool-use") {
+    // A subagent dispatch is not an edit: it only feeds the triage-drift check.
+    if (isDispatchTool(payload)) {
+      const dispatchRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
+      const drift = await triageDriftNotice({ ko, goalRoot: dispatchRoot, payload }).catch(() => null);
+      return withMemoryNotice({ status: 0, message: "", hookOutput: {} }, drift);
+    }
     const comments = await checkPostToolUse(payload, commentCheckerOptions(migration, commentChecker)).catch(() => null);
     // Unreadable goal state keeps its failure result, except that findings for the edit still reach the model.
     const goalRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
@@ -150,7 +156,8 @@ export async function runStateResult(event = "manual", {
     const notice = await memoryPathsNotice({ ko, resolvedRoot, payload }).catch(() => null);
     const quickPath = await quickPathNotice({ ko, resolvedRoot, goalRoot, payload }).catch(() => null);
     const sibling = await siblingNotice({ ko, event, resolvedRoot, goalRoot, payload }).catch(() => null);
-    return withCommentFindings(withMemoryNotice(withMemoryNotice(withMemoryNotice(reminder, notice), quickPath), sibling), comments);
+    const drift = await triageDriftNotice({ ko, goalRoot, payload }).catch(() => null);
+    return withCommentFindings(withMemoryNotice(withMemoryNotice(withMemoryNotice(withMemoryNotice(reminder, notice), quickPath), sibling), drift), comments);
   }
 
   if (event === "stop" || event === "subagent-stop") {
@@ -165,7 +172,11 @@ export async function runStateResult(event = "manual", {
     // The completion notice of a background agent arrives only after the turn ends, so blocking here would make the
     // session poll or spin. Nothing is written: the next stop without background work is judged as before.
     const waiting = gate.block && event === "stop" ? inFlightAgentTasks(payload) : 0;
-    if (waiting > 0) {
+    // Implementation that began while the planning task is still open leaves the roadmap behind the work, and the
+    // waiting notice below reaches only the user. Block once so the model closes triage before it waits.
+    const drift = waiting > 0 ? await pendingTriageDrift(resolvedRoot, state, payload) : null;
+    if (drift) gate.reason = triageDriftStopReason(state, drift.task, waiting);
+    if (waiting > 0 && !drift) {
       const message = ko
         ? `Pota 종료 게이트: 백그라운드 에이전트 작업 ${waiting}개를 기다리는 중입니다. 목표 "${state.goal.title}"는 아직 active이며 결과가 돌아오면 이어집니다.`
         : `Pota stop gate: waiting on ${waiting} background agent task${waiting === 1 ? "" : "s"}; goal "${state.goal.title}" is still active and resumes when it reports back.`;
@@ -195,6 +206,8 @@ export async function runStateResult(event = "manual", {
       ? detectUnverifiedLeftover(payload.last_assistant_message)
       : null;
     const hookOutput = stopHookOutput(gate, payload, { progressed, claim, unverified });
+    // The one drift block is spent only when it reached the model; a no-progress repeat that was let through keeps it.
+    if (drift && hookOutput.decision === "block") await writeHookGuard(resolvedRoot, "drift", { ...drift.guard, stopBlocked: true });
     return {
       status: 0,
       message: gate.block ? continuationReason(gate.reason, payload, { progressed, claim, unverified }) : stopAllowedMessage({ ko, state, event }),
@@ -235,6 +248,80 @@ async function sessionGoalRoot(resolvedRoot, payload, discovered) {
     // Unreadable state in the hook's own checkout is reported by the caller's normal read.
     return resolvedRoot;
   }
+}
+
+
+function plainName(value) {
+  return String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, 80);
+}
+
+function isDispatchTool(payload) {
+  return typeof payload?.tool_name === "string" && /^(agent|task)$/i.test(payload.tool_name);
+}
+
+// The active task that still requires triageDecision evidence, when this session owns an active goal.
+function openTriageTask(state, payload) {
+  if (state?.goal?.status !== "active" || !isGoalOwnedBySession(state, payload?.session_id)) return null;
+  return state.tasks.find((task) => task.status === "active" && task.requiredEvidence.includes("triageDecision")) ?? null;
+}
+
+// Plan and memory documents of this repository, plus anything outside it (scratch files, host memory, plan-mode
+// notes): none of that is implementation.
+function isPlanningPath(filePath, planId, goalRoot) {
+  const rel = relative(goalRoot, filePath);
+  if (rel === "" || rel.startsWith("..") || isAbsolute(rel)) return true;
+  const path = rel.split(sep).join("/");
+  const plan = typeof planId === "string" ? planId.split(sep).join("/") : "";
+  return /(^|\/)docs\/(plan|memory)\//.test(path) || /(^|\/)(PLAN|MEMORY)\.md$/.test(path)
+    || (plan.length > 0 && (path === plan || path.endsWith(`/${plan}`)));
+}
+
+// What in this tool call is implementation rather than planning: a worker dispatch or an edit outside plan and
+// memory documents. Explorer dispatches and plan edits belong to triage.
+function implementationSignal(payload, planId, goalRoot) {
+  if (isDispatchTool(payload)) {
+    const type = payload?.tool_input?.subagent_type;
+    return typeof type === "string" && /(^|:)worker$/i.test(type.trim()) ? { kind: "dispatch" } : null;
+  }
+  const edited = extractCheckRequests(payload).map((request) => request.filePath).find((path) => !isPlanningPath(path, planId, goalRoot));
+  return edited ? { kind: "edit", file: edited.split(sep).pop() } : null;
+}
+
+// Implementation started while the planning task is still the current one: the goal roadmap (and the DAG panel that
+// draws it) falls behind the work until the next blocked Stop. Say so once per goal, task, and session.
+async function triageDriftNotice({ ko, goalRoot, payload }) {
+  if (payload?.agent_id) return null;
+  const { state } = await reconcileWorktreeState({ root: goalRoot });
+  const task = openTriageTask(state, payload);
+  if (!task) return null;
+  const signal = implementationSignal(payload, state.goal.planId, goalRoot);
+  if (!signal) return null;
+  const guard = { goalId: state.goal.id, taskId: task.id, sessionId: payload?.session_id ?? null };
+  const previous = await readHookGuard(goalRoot, "drift");
+  if (previous?.goalId === guard.goalId && previous?.taskId === guard.taskId && previous?.sessionId === guard.sessionId) return null;
+  await writeHookGuard(goalRoot, "drift", guard);
+  const id = plainName(task.id);
+  const what = signal.kind === "dispatch"
+    ? (ko ? "worker를 dispatch했습니다" : "a worker was dispatched")
+    : (ko ? `${plainName(signal.file)}을(를) 수정했습니다` : `${plainName(signal.file)} was edited`);
+  return ko
+    ? `Pota: 현재 task는 아직 ${id}(계획)인데 ${what}. 계획이 확정됐다면 지금 goal replan --steer none --reason <text> --tasks '[...]'로 로드맵을 계획과 맞추고, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>로 증거를 기록한 뒤 goal task --task ${id} --status completed로 닫으세요. triage가 끝나지 않았다면 구현 전에 끝내세요.`
+    : `Pota: the current task is still ${id} (planning), but ${what}. If the plan is final, do this now: goal replan --steer none --reason <text> --tasks '[...]' so the roadmap matches the plan, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>, then goal task --task ${id} --status completed. If triage is not done, finish it before implementing.`;
+}
+
+// The drift this session was told about and has not acted on: the same goal and planning task are still open and
+// no Stop was blocked for it yet.
+async function pendingTriageDrift(goalRoot, state, payload) {
+  const task = openTriageTask(state, payload);
+  if (!task) return null;
+  const guard = await readHookGuard(goalRoot, "drift");
+  if (guard?.goalId !== state.goal.id || guard?.taskId !== task.id || guard?.sessionId !== (payload?.session_id ?? null) || guard.stopBlocked === true) return null;
+  return { task, guard };
+}
+
+function triageDriftStopReason(state, task, waiting) {
+  const id = plainName(task.id);
+  return `Pota goal "${state.goal.title}": implementation has started, but the current task is still ${id} (planning), so the goal roadmap is behind the work. Before waiting on the ${waiting} background agent task${waiting === 1 ? "" : "s"}: make the roadmap match the plan (goal replan --steer none --reason <text> --tasks '[...]'), record ${id}'s evidence (goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>), and complete it (goal task --task ${id} --status completed). Then end the turn; the agents report back on their own.`;
 }
 
 async function postToolUseReminder({ ko, resolvedRoot, payload }) {
@@ -487,6 +574,15 @@ function pluginAutoUpdateOptions(migration, autoUpdate, host) {
   return options;
 }
 
+// Who wrote the prompt, as far as its text shows: a host wrapper (a hyphenated tag such as <task-notification>,
+// <agent-message> or <command-name>; another session's message has a fixed first line) is not the user steering the
+// work. Pasted markup such as <div> is the user's. A payload without prompt text stays unknown.
+function promptKind(event, payload) {
+  if (event !== "user-prompt-submit" || typeof payload?.prompt !== "string" || payload.prompt.trim().length === 0) return "unknown";
+  const text = payload.prompt.trimStart();
+  return /^<[a-z]+(?:-[a-z]+)+[\s>]/.test(text) || /^Another Claude session sent a message/.test(text) ? "wrapper" : "user";
+}
+
 async function promptContextResult(event, { ko, resolvedRoot, payload, discovered = false }) {
   const reconciled = await reconcileWorktreeState({ root: resolvedRoot });
   const state = reconciled.state;
@@ -500,7 +596,7 @@ async function promptContextResult(event, { ko, resolvedRoot, payload, discovere
   if (discovered && event === "user-prompt-submit" && !recoverable && discoverRepositoryRoot(resolvedRoot) === null) {
     return { status: 0, message: "", hookOutput: {} };
   }
-  const context = contextResult({ ko, state, event, index });
+  const context = contextResult({ ko, state, event, index, prompt: promptKind(event, payload) });
   // SessionStart (also after compaction) carries a literal CLI prefix so agents do not rebuild or store it in a
   // shell variable, which does not survive between tool calls.
   const result = event === "session-start" ? appendContext(context, cliPrefixLine()) : context;
