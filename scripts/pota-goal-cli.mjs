@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { currentTask } from "./pota-goal-policy.mjs";
 import { memoryPromotionReminder } from "./pota-goal-history.mjs";
+import { readPlanText } from "./pota-goal-steering.mjs";
 import { hostSessionId, mainModelGateEnabled } from "./pota-goal-state.mjs";
 import { invalidModelCeilingWarning, resolveModelCeiling } from "./pota-model-ceiling.mjs";
 import { classifyModel, isBelowTier, isStrongerOrAbove } from "./pota-model-tier.mjs";
@@ -139,6 +140,10 @@ export async function runGoalCli(args, {
       evidencePolicy: options.evidencePolicy ?? options["evidence-policy"] ?? "tool-bound",
     });
     emit(JSON.stringify(state));
+    const planned = finalPlanTriageTask(root, state);
+    if (planned) {
+      stderr(`Pota: the plan is already final, so close ${planned.id} before the first edit: goal replan --steer none --reason <text> --tasks '[...]' if the roadmap or a route differs from the plan, goal verify --task ${planned.id} --kind "planArtifact|triageDecision" --watch "${state.goal.planId}" -- <check>, then goal task --task ${planned.id} --status completed. Until then the DAG stays on planning.`);
+    }
     return state;
   }
   if (command === "status") {
@@ -449,6 +454,14 @@ function allowedOptions(command) {
     help: [],
   };
   return new Set([...common, ...(byCommand[command] ?? [])]);
+}
+
+// The active planning task of a goal started on a plan that is already marked final.
+function finalPlanTriageTask(root, state) {
+  const task = state.tasks.find((item) => item.status === "active" && item.requiredEvidence.includes("triageDecision"));
+  if (!task || !state.goal.planId) return null;
+  const text = readPlanText(root, state.goal.planId);
+  return typeof text === "string" && text.includes("decision-complete for implementation") && !text.includes("not implementation-ready") ? task : null;
 }
 
 function parseTasks(value) {
