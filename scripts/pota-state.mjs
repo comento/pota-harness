@@ -35,7 +35,9 @@ const MEMORY_PATHS_GUARD_MAX = 64;
 // Quick Path covers about 3 files (skills/pota-plan/SKILL.md); the guard stops counting one past the limit.
 const QUICK_PATH_FILE_LIMIT = 3;
 const QUICK_PATH_GIT_TIMEOUT_MS = 1500;
-const QUICK_PATH_GIT_ENTRIES = 64;
+const QUICK_PATH_GIT_ENTRIES = 512;
+// A host task list is usually finer than the goal roadmap, so one step without a goal change is normal.
+const LIST_SYNC_NOTICE_AT = new Set([2, 4]);
 const SIBLING_SCAN = 5;
 const SIBLING_MAX_BYTES = 8 * 1024 * 1024;
 const SIBLING_REQUEST_CHARS = 300;
@@ -145,6 +147,12 @@ export async function runStateResult(event = "manual", {
       const dispatchRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
       const drift = await triageDriftNotice({ ko, goalRoot: dispatchRoot, payload }).catch(() => null);
       return withMemoryNotice({ status: 0, message: "", hookOutput: {} }, drift);
+    }
+    // A host task-list update is not an edit either: it shows that work moved on, which the goal should show too.
+    if (isTaskListTool(payload)) {
+      const listRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
+      const lag = await listSyncNotice({ ko, goalRoot: listRoot, payload }).catch(() => null);
+      return withMemoryNotice({ status: 0, message: "", hookOutput: {} }, lag);
     }
     const comments = await checkPostToolUse(payload, commentCheckerOptions(migration, commentChecker)).catch(() => null);
     // Unreadable goal state keeps its failure result, except that findings for the edit still reach the model.
@@ -259,6 +267,21 @@ function isDispatchTool(payload) {
   return typeof payload?.tool_name === "string" && /^(agent|task)$/i.test(payload.tool_name);
 }
 
+function isTaskListTool(payload) {
+  return typeof payload?.tool_name === "string" && /^(mcp__ccd_turn__update_plan|TodoWrite|TaskUpdate)$/.test(payload.tool_name);
+}
+
+// How many steps are finished after this task-list call, given how many were before. A call that resends the whole
+// list states the total, so rewording it or restoring it after compaction is not progress.
+function finishedSteps(payload, before) {
+  const input = payload?.tool_input;
+  if (input === null || typeof input !== "object") return before;
+  const items = input.items ?? input.todos;
+  if (Array.isArray(items)) return items.filter((item) => item?.status === "completed").length;
+  if (Array.isArray(input.done) && input.done.length > 0) return before + input.done.length;
+  return input.advance === true || input.status === "completed" ? before + 1 : before;
+}
+
 // The active task that still requires triageDecision evidence, when this session owns an active goal.
 function openTriageTask(state, payload) {
   if (state?.goal?.status !== "active" || !isGoalOwnedBySession(state, payload?.session_id)) return null;
@@ -289,12 +312,12 @@ function implementationSignal(payload, planId, goalRoot) {
 
 // Implementation started while the planning task is still the current one: the goal roadmap (and the DAG panel that
 // draws it) falls behind the work until the next blocked Stop. Say so once per goal, task, and session.
-async function triageDriftNotice({ ko, goalRoot, payload }) {
+async function triageDriftNotice({ ko, goalRoot, payload, signalOf = implementationSignal }) {
   if (payload?.agent_id) return null;
   const { state } = await reconcileWorktreeState({ root: goalRoot });
   const task = openTriageTask(state, payload);
   if (!task) return null;
-  const signal = implementationSignal(payload, state.goal.planId, goalRoot);
+  const signal = await signalOf(payload, state.goal.planId, goalRoot, state);
   if (!signal) return null;
   const guard = { goalId: state.goal.id, taskId: task.id, sessionId: payload?.session_id ?? null };
   const previous = await readHookGuard(goalRoot, "drift");
@@ -307,6 +330,45 @@ async function triageDriftNotice({ ko, goalRoot, payload }) {
   return ko
     ? `Pota: 현재 task는 아직 ${id}(계획)인데 ${what}. 계획이 확정됐다면 지금 goal replan --steer none --reason <text> --tasks '[...]'로 로드맵을 계획과 맞추고, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>로 증거를 기록한 뒤 goal task --task ${id} --status completed로 닫으세요. triage가 끝나지 않았다면 구현 전에 끝내세요.`
     : `Pota: the current task is still ${id} (planning), but ${what}. If the plan is final, do this now: goal replan --steer none --reason <text> --tasks '[...]' so the roadmap matches the plan, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>, then goal task --task ${id} --status completed. If triage is not done, finish it before implementing.`;
+}
+
+// Files written through shell commands never reach PostToolUse, so a task-list step looks them up in git: a changed
+// file outside plan and memory documents whose last write is after the goal began.
+async function shellEditSignal(_payload, planId, goalRoot, state) {
+  const since = Date.parse(state.goal.createdAt);
+  if (!Number.isFinite(since)) return null;
+  const changed = await filesChangedSince(goalRoot, since);
+  const edited = changed.find((path) => !isPlanningPath(join(goalRoot, path), planId, goalRoot));
+  return edited ? { kind: "edit", file: edited.split("/").pop() } : null;
+}
+
+// The agent moved its host task list on while the goal stayed where it was. In a long turn no Stop or prompt says so,
+// and a session that edits only through the shell never reaches the edit hooks. Counted per goal revision: any goal
+// command that changes state starts the count again.
+async function listSyncNotice({ ko, goalRoot, payload }) {
+  if (payload?.agent_id) return null;
+  const { state } = await reconcileWorktreeState({ root: goalRoot });
+  if (state?.goal?.status !== "active" || !isGoalOwnedBySession(state, payload?.session_id)) return null;
+  const task = state.tasks.find((item) => item.status === "active");
+  if (!task) return null;
+  const key = { goalId: state.goal.id, revision: state.revision, sessionId: payload?.session_id ?? null };
+  const previous = await readHookGuard(goalRoot, "list-sync");
+  const sameList = previous?.goalId === key.goalId && previous?.sessionId === key.sessionId;
+  const before = sameList && Number.isInteger(previous.done) ? previous.done : 0;
+  const done = finishedSteps(payload, before);
+  if (done === before) return null;
+  const counted = sameList && previous.revision === key.revision && Number.isInteger(previous.count) ? previous.count : 0;
+  const count = done > before ? counted + 1 : counted;
+  await writeHookGuard(goalRoot, "list-sync", { ...key, count, done });
+  if (done < before) return null;
+  const drift = await triageDriftNotice({ ko, goalRoot, payload, signalOf: shellEditSignal });
+  if (drift) return drift;
+  if (!LIST_SYNC_NOTICE_AT.has(count)) return null;
+  const id = plainName(task.id);
+  const title = plainName(task.title);
+  return ko
+    ? `Pota: 작업 목록은 ${count}번 진행됐지만 goal은 그대로 ${id} (${title})입니다. 사용자가 보는 DAG는 goal만 그립니다. 이 task가 끝났다면 지금 goal verify --task ${id} --kind "<kind>" -- <check>로 증거를 기록하고 goal task --task ${id} --status completed로 닫으세요. 아직 진행 중이면 계속하세요.`
+    : `Pota: the task list moved on ${count} times while the goal stayed at ${id} (${title}). The DAG the user watches draws only the goal. If this task is done, record its evidence now (goal verify --task ${id} --kind "<kind>" -- <check>) and close it (goal task --task ${id} --status completed). If it is still in progress, carry on.`;
 }
 
 // The drift this session was told about and has not acted on: the same goal and planning task are still open and
@@ -425,7 +487,10 @@ async function sessionChangedFiles(resolvedRoot, payload) {
   const transcript = payload?.transcript_path;
   if (typeof transcript !== "string" || transcript.length === 0) return [];
   const started = (await stat(transcript)).birthtimeMs;
-  if (!(started > 0)) return [];
+  return started > 0 ? filesChangedSince(resolvedRoot, started) : [];
+}
+
+async function filesChangedSince(resolvedRoot, started) {
   const status = gitStatus(resolvedRoot);
   if (status === null) return [];
   const tokens = status.split("\0");
@@ -446,7 +511,7 @@ async function sessionChangedFiles(resolvedRoot, payload) {
 }
 
 function gitStatus(resolvedRoot) {
-  const run = spawnSync("git", ["-C", resolvedRoot, "status", "--porcelain", "-z", "--untracked-files=all"], {
+  const run = spawnSync("git", ["--no-optional-locks", "-C", resolvedRoot, "status", "--porcelain", "-z", "--untracked-files=all"], {
     encoding: "utf8", timeout: QUICK_PATH_GIT_TIMEOUT_MS, stdio: ["ignore", "pipe", "ignore"],
   });
   return run.status === 0 && typeof run.stdout === "string" ? run.stdout : null;

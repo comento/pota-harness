@@ -4,7 +4,7 @@
 
 ## Active Plans
 
-- [state-sync-steer-triage-gates](docs/plan/state-sync-steer-triage-gates.md): goal 상태 지연·스티어 미기록·Heavy 오판을 줄이는 CLI 도움말, hook 권고, triage 게이트
+- [goal-list-sync](docs/plan/goal-list-sync.md): 앱 작업 목록만 진행되고 goal이 멈춘 세션을 턴 중간에 알리기, 2.15.1 릴리스
 
 ## Superseded Plans
 
@@ -14,6 +14,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [state-sync-steer-triage-gates](docs/plan/state-sync-steer-triage-gates.md): 2.15.0 릴리스. goal 하위 명령 도움말, triage 완료 게이트, 계획 단계 구현 권고·Stop 1회 차단, 스티어 캡슐
 - [release-2.14.0](docs/plan/release-2.14.0.md): dev PR #87(DAG 터미널 압축 카드) 병합과 2.14.0 릴리스
 - [dag-terminal-compact](docs/plan/dag-terminal-compact.md): DAG 터미널 패널 압축 카드와 자식별 연결선(앱 SVG 불변)
 - [github-issues-88-92](docs/plan/github-issues-88-92.md): 열린 GitHub 이슈 5건(#88~#92: 훅 주입량, 서브에이전트 Stop, 백그라운드 대기, 저장소 밖 주석 검사, `!` 명령 인용)을 확인해 2.13.1로 반영했습니다.
@@ -33,4 +34,3 @@
 - [quiet-idle-capsule](docs/plan/quiet-idle-capsule.md): idle 캡슐 한 줄화, 기존 체계 존중, 발견한 이상 확인 규칙, `2.11.0` 릴리스
 - [capsule-delivery-experiment-2](docs/plan/capsule-delivery-experiment-2.md): idle 캡슐 전달 방식 2차 실험(큰 요청·긴 세션)과 최종 수정 방안, 릴리스 없음
 - [capsule-delivery-experiment](docs/plan/capsule-delivery-experiment.md): idle 캡슐 전달 방식(매 프롬프트 대 세션 시작 1회) 측정 실험, 릴리스 없음
-- [progress-roadmap-evidence](docs/plan/progress-roadmap-evidence.md): 진행 보고를 로드맵·끝난 task·증거·다음 task 블록으로, `goal verify --artifact`, `2.10.1` 릴리스

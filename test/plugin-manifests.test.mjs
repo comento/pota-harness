@@ -104,18 +104,18 @@ test("Claude and Codex hooks run pota-state.mjs with the event and host tokens, 
   // hooks/codex.json is hooks/hooks.json without modules and without PostToolUseFailure (Claude Code only: Codex approves
   // hooks by their declaration, and the model fallback is recorded there with `pota model unavailable`), with the Codex
   // root variable and host token. The Agent|Task dispatch tools in the PostToolUse matcher are Claude Code only too
-  // (the triage-drift check), so the Codex declaration stays as approved.
+  // (the triage-drift check), and so are the task-list tools (the list-sync check), so the Codex declaration stays as approved.
   const { PostToolUseFailure: failure, ...codexEvents } = claude.hooks;
   assert.equal(failure[0].matcher, "^(Agent|Task)$");
   const derived = JSON.parse(
     JSON.stringify({ hooks: codexEvents })
       .replaceAll("${CLAUDE_PLUGIN_ROOT}", "${PLUGIN_ROOT}")
       .replace(/(pota-state\.mjs\\" [a-z-]+) claude"/g, '$1 codex"')
-      .replace("|MultiEdit|Agent|Task)$", "|MultiEdit)$"),
+      .replace("|MultiEdit|Agent|Task|mcp__ccd_turn__update_plan|TodoWrite|TaskUpdate)$", "|MultiEdit)$"),
   );
   assert.deepEqual(codex, derived);
   const postToolUse = claude.hooks.PostToolUse[0];
-  assert.equal(postToolUse.matcher, "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit|Agent|Task)$");
+  assert.equal(postToolUse.matcher, "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit|Agent|Task|mcp__ccd_turn__update_plan|TodoWrite|TaskUpdate)$");
   for (const [, groups] of Object.entries(claude.hooks)) for (const hook of groups[0].hooks) assert.equal(hook.timeout, 10);
 });
 

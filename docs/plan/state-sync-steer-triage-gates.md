@@ -158,8 +158,9 @@
 - `hook-drift-steer`: `test/triage-drift.test.mjs` 6, `test/steer-capsule.test.mjs` 4 pass, `npm test` 695 pass.
 - `docs-version`: 버전 표면 4곳과 `test/contract-parity.test.mjs` 2.15.0, `npm test` 695 pass.
 - `verify`: 독립 리뷰(읽기 전용) 지적 8건 반영 — `Selected path` 근거 문장 허용, 루프 가드로 통과된 Stop은 차단 횟수에서 제외, 저장소 밖 파일 제외와 plan id 경계, `--requiredEvidence` 도움말 표시, `goal task` 안내 문구, 스킬 예시의 `route`, 래퍼 판별을 하이픈 태그로 한정, replan 충돌 문구. `npm run check` 698 pass.
+- `deliver`: comento/pota-harness#99(`dev`, CI 8개 통과, 병합 `031c620`), comento/pota-harness#100(`main`, CI 8개 통과, 병합 `6315823`), 태그 `v2.15.0` → `6315823`, `claude plugin list --json`의 `pota@pota-harness` 2.15.0, `doctor` 정상.
 
 ## Status
 
 - [x] Planned
-- [ ] Delivered (dev·main PR, v2.15.0 태그, 로컬 플러그인 업데이트)
+- [x] Delivered (dev·main PR, v2.15.0 태그, 로컬 플러그인 업데이트)
