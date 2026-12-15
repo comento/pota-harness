@@ -100,8 +100,9 @@
 
 - `implement`: 새 테스트 6개와 `npm run check` 704 pass.
 - `verify`: 실제 Claude Code 헤드리스 세션(임시 저장소, 같은 이름의 stub MCP 도구)에서 `Bash`로만 파일을 고친 뒤 첫 `update_plan`에 drift 권고, 두 번째에 목록 알림이 같은 턴에 전달됐다. 독립 리뷰(opus, 읽기 전용) 지적 중 5건 반영: 안내에 `goal replan` 추가, 목록 재전송 중복 집계 제거, git 항목 상한 64 → 512, `--no-optional-locks`, 테스트 mtime 고정. 남긴 것: Initial·Finalized 두 줄을 모두 둔 계획에는 `goal start` 안내가 나오지 않고, 이미 커밋한 구현은 셸 편집으로 잡지 못한다(2번째 진행 알림은 나온다).
+- `deliver`: comento/pota-harness#102(`dev`, CI 8개 통과, 병합 `a16cf3c`), comento/pota-harness#103(`main`, CI 8개 통과, 병합 `e0913b1`), 태그 `v2.15.1` → `e0913b1`, `claude plugin list --json`의 `pota@pota-harness` 2.15.1, `doctor` 정상.
 
 ## Status
 
 - [x] Planned
-- [ ] Delivered
+- [x] Delivered (dev·main PR, v2.15.1 태그, 로컬 플러그인 업데이트)
