@@ -3,6 +3,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
+import { AGY_ALLOW_RULE } from "../scripts/pota-agy-delegation.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
@@ -113,7 +114,7 @@ test("both delegation files check agy once and pass the result on with the same 
     .map((path) => read(path).split("\n").find((line) => line.startsWith("- Check `agy` once per session")));
   assert.ok(bullets[0]);
   assert.equal(bullets[0], bullets[1]);
-  for (const needle of ["send the first `ui-designer` alone", "AGY: available", "AGY: unavailable (<who refused>: <reason>)", "explicitly approves", "Google Gemini"]) {
+  for (const needle of ["send the first `ui-designer` alone", "AGY: available", "AGY: unavailable (<who refused>: <reason>)", "pota agy status", "pota agy allow", "pota agy decline", "explicit yes", "PreToolUse", "Google Gemini"]) {
     assert.ok(bullets[0].includes(needle), needle);
   }
 });
@@ -126,6 +127,8 @@ test("every README shows the same agy settings and says files go to Google Gemin
     assert.equal(auto.autoMode.allow[0], "$defaults", locale);
     assert.match(auto.autoMode.allow[1], /`agy -p`.*does not cover files holding credentials/, locale);
     assert.deepEqual(manual, { permissions: { allow: ["Bash(agy -p *)"], deny: ["Bash(agy *--dangerously-skip-permissions*)"] } }, locale);
+    assert.equal(auto.autoMode.allow[1], AGY_ALLOW_RULE, locale);
+    for (const command of ["pota agy allow", "pota agy decline", "pota agy status"]) assert.ok(section.includes(command), `${locale} ${command}`);
     assert.match(section, /\*\*[^*]*Google Gemini[^*]*\*\*/, locale);
   }
 });

@@ -32,6 +32,7 @@ const versionSurfaces = ["package.json", ".claude-plugin/plugin.json", ".codex-p
 const stateEvents = {
   SessionStart: "session-start",
   UserPromptSubmit: "user-prompt-submit",
+  PreToolUse: "pre-tool-use",
   PostToolUse: "post-tool-use",
   PostToolUseFailure: "post-tool-use-failure",
   Stop: "stop",
@@ -105,7 +106,11 @@ test("Claude and Codex hooks run pota-state.mjs with the event and host tokens, 
   // hooks by their declaration, and the model fallback is recorded there with `pota model unavailable`), with the Codex
   // root variable and host token. The Agent|Task dispatch tools in the PostToolUse matcher are Claude Code only too
   // (the triage-drift check), and so are the task-list tools (the list-sync check), so the Codex declaration stays as approved.
-  const { PostToolUseFailure: failure, ...codexEvents } = claude.hooks;
+  // PreToolUse is Claude Code only as well: it asks about the Claude Code setting for Gemini delegation.
+  const { PostToolUseFailure: failure, PreToolUse: consent, ...codexEvents } = claude.hooks;
+  assert.equal(consent[0].matcher, "^(Agent|Task)$");
+  assert.equal(consent[1].matcher, "^Bash$");
+  assert.equal(consent[1].hooks[0].if, "Bash(agy *)", "other shell commands do not start the hook");
   assert.equal(failure[0].matcher, "^(Agent|Task)$");
   const derived = JSON.parse(
     JSON.stringify({ hooks: codexEvents })
@@ -204,7 +209,7 @@ test("Codex .codex-plugin/mcp.json registers pota-dag in isolation while keeping
   // Codex hook 재승인을 피하기 위해 hooks/codex.json 선언 계약이 유지되는지 검증한다.
   const codexHooks = readJson("hooks/codex.json");
   assert.deepEqual(Object.keys(codexHooks), ["hooks"]);
-  assert.deepEqual(Object.keys(codexHooks.hooks), Object.keys(stateEvents).filter((event) => event !== "PostToolUseFailure"));
+  assert.deepEqual(Object.keys(codexHooks.hooks), Object.keys(stateEvents).filter((event) => !["PreToolUse", "PostToolUseFailure"].includes(event)));
   assert.equal(
     codexHooks.hooks.PostToolUse[0].matcher,
     "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit)$",

@@ -18,6 +18,7 @@ import {
 import { NO_MODEL_CEILING, resolveModelCeiling } from "./pota-model-ceiling.mjs";
 import { classifyModel, effectiveTier, isBelowTier, MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
 import { isModelUnavailableError, recordModelFallback } from "./pota-model-fallback.mjs";
+import { agyDispatchBlock } from "./pota-agy-delegation.mjs";
 import { hookIndexSnapshot, notesForPath } from "./pota-index.mjs";
 import {
   discoverRepositoryRoot, goalStateDirectory, potaHome, repositoryId, repositoryWorktreeRoots, resolvePluginRoot,
@@ -139,6 +140,19 @@ export async function runStateResult(event = "manual", {
     if (event !== "session-start") return result;
     const withNotice = withMigrationNotice(result, ko, { ...migration, host });
     return withPluginAutoUpdateNotice(withNotice, ko, pluginAutoUpdateOptions(migration, autoUpdate, host));
+  }
+
+  // Claude Code only: the one place that can stop a dispatch before anything reaches Gemini. A failure here never blocks.
+  if (event === "pre-tool-use") {
+    let reason = null;
+    try { reason = agyDispatchBlock(payload, { env: mainModel.env ?? process.env, cwd: resolvedRoot }); } catch {}
+    return {
+      status: 0,
+      message: reason ?? "",
+      hookOutput: reason
+        ? { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } }
+        : {},
+    };
   }
 
   if (event === "post-tool-use-failure") return modelFallbackResult({ ko, payload, host, now: mainModel.now, env: mainModel.env });
@@ -943,7 +957,7 @@ function modelFallbackResult({ ko, payload, host, now = new Date(), env = proces
 }
 
 function isHookEvent(event) {
-  return ["session-start", "user-prompt-submit", "post-tool-use", "post-tool-use-failure", "stop", "subagent-stop"].includes(event);
+  return ["session-start", "user-prompt-submit", "pre-tool-use", "post-tool-use", "post-tool-use-failure", "stop", "subagent-stop"].includes(event);
 }
 
 function localeValue() {
