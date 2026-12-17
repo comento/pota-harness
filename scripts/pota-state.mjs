@@ -9,6 +9,7 @@ import {
   modelCeilingInvalidNotice, modelCeilingLine, prependContext,
 } from "./pota-state-context.mjs";
 import { continuationReason, detectCompletionClaim, detectUnverifiedLeftover, stopAllowedMessage, stopHookOutput } from "./pota-state-hook.mjs";
+import { assertCanBeActive } from "./pota-goal-state-validation.mjs";
 import { initializeProject } from "./pota-state-init.mjs";
 import { evaluateStop, inFlightAgentTasks, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
 import {
@@ -38,6 +39,7 @@ const QUICK_PATH_GIT_TIMEOUT_MS = 1500;
 const QUICK_PATH_GIT_ENTRIES = 512;
 // A host task list is usually finer than the goal roadmap, so one step without a goal change is normal.
 const LIST_SYNC_NOTICE_AT = new Set([2, 4]);
+const DISPATCH_SYNC_GUARD_MAX = 64;
 const SIBLING_SCAN = 5;
 const SIBLING_MAX_BYTES = 8 * 1024 * 1024;
 const SIBLING_REQUEST_CHARS = 300;
@@ -142,11 +144,12 @@ export async function runStateResult(event = "manual", {
   if (event === "post-tool-use-failure") return modelFallbackResult({ ko, payload, host, now: mainModel.now, env: mainModel.env });
 
   if (event === "post-tool-use") {
-    // A subagent dispatch is not an edit: it only feeds the triage-drift check.
+    // A subagent dispatch is not an edit: it only feeds the checks that the goal shows what was dispatched.
     if (isDispatchTool(payload)) {
       const dispatchRoot = await sessionGoalRoot(resolvedRoot, payload, !root);
       const drift = await triageDriftNotice({ ko, goalRoot: dispatchRoot, payload }).catch(() => null);
-      return withMemoryNotice({ status: 0, message: "", hookOutput: {} }, drift);
+      const behind = drift ?? await dispatchSyncNotice({ ko, goalRoot: dispatchRoot, payload }).catch(() => null);
+      return withMemoryNotice({ status: 0, message: "", hookOutput: {} }, behind);
     }
     // A host task-list update is not an edit either: it shows that work moved on, which the goal should show too.
     if (isTaskListTool(payload)) {
@@ -259,8 +262,12 @@ async function sessionGoalRoot(resolvedRoot, payload, discovered) {
 }
 
 
+function plainText(value, max) {
+  return String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, max);
+}
+
 function plainName(value) {
-  return String(value ?? "").replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, " ").slice(0, 80);
+  return plainText(value, 80);
 }
 
 function isDispatchTool(payload) {
@@ -299,12 +306,18 @@ function isPlanningPath(filePath, planId, goalRoot) {
     || (plan.length > 0 && (path === plan || path.endsWith(`/${plan}`)));
 }
 
-// What in this tool call is implementation rather than planning: a worker dispatch or an edit outside plan and
+// The agent types that implement a task; general-purpose agents also review and look things up.
+function implementerType(payload) {
+  const type = payload?.tool_input?.subagent_type;
+  return typeof type === "string" ? type.trim().match(/(?:^|:)(worker|ui-designer)$/i)?.[1].toLowerCase() ?? null : null;
+}
+
+// What in this tool call is implementation rather than planning: an implementer dispatch or an edit outside plan and
 // memory documents. Explorer dispatches and plan edits belong to triage.
 function implementationSignal(payload, planId, goalRoot) {
   if (isDispatchTool(payload)) {
-    const type = payload?.tool_input?.subagent_type;
-    return typeof type === "string" && /(^|:)worker$/i.test(type.trim()) ? { kind: "dispatch" } : null;
+    const type = implementerType(payload);
+    return type ? { kind: "dispatch", type } : null;
   }
   const edited = extractCheckRequests(payload).map((request) => request.filePath).find((path) => !isPlanningPath(path, planId, goalRoot));
   return edited ? { kind: "edit", file: edited.split(sep).pop() } : null;
@@ -325,11 +338,64 @@ async function triageDriftNotice({ ko, goalRoot, payload, signalOf = implementat
   await writeHookGuard(goalRoot, "drift", guard);
   const id = plainName(task.id);
   const what = signal.kind === "dispatch"
-    ? (ko ? "worker를 dispatch했습니다" : "a worker was dispatched")
+    ? (ko ? `${signal.type}를 dispatch했습니다` : `a ${signal.type} was dispatched`)
     : (ko ? `${plainName(signal.file)}을(를) 수정했습니다` : `${plainName(signal.file)} was edited`);
   return ko
     ? `Pota: 현재 task는 아직 ${id}(계획)인데 ${what}. 계획이 확정됐다면 지금 goal replan --steer none --reason <text> --tasks '[...]'로 로드맵을 계획과 맞추고, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>로 증거를 기록한 뒤 goal task --task ${id} --status completed로 닫으세요. triage가 끝나지 않았다면 구현 전에 끝내세요.`
     : `Pota: the current task is still ${id} (planning), but ${what}. If the plan is final, do this now: goal replan --steer none --reason <text> --tasks '[...]' so the roadmap matches the plan, goal verify --task ${id} --kind "planArtifact|triageDecision" -- <check>, then goal task --task ${id} --status completed. If triage is not done, finish it before implementing.`;
+}
+
+// An agent was dispatched for a task the goal does not show as under way, or shows with nobody on it. Name the
+// commands, and why the goal would refuse them now: a refused activation is otherwise easy to leave behind. Said once
+// per task and recorded state; while the planning task is open, the triage notice above covers it.
+async function dispatchSyncNotice({ ko, goalRoot, payload }) {
+  if (payload?.agent_id) return null;
+  const { state } = await reconcileWorktreeState({ root: goalRoot });
+  if (state?.goal?.status !== "active" || !isGoalOwnedBySession(state, payload?.session_id) || openTriageTask(state, payload)) return null;
+  // Loaded here only: every other hook event runs without the panel's modules.
+  const { dispatchedTask, extractTaskMentions } = await import("../hooks/dag-events.mjs");
+  const input = payload?.tool_input ?? {};
+  const text = (value) => (typeof value === "string" ? value : "");
+  const agent = { name: text(input.name) || null, type: text(input.subagent_type) || null, description: text(input.description) };
+  const isImplementer = implementerType(payload) !== null;
+  const mentions = isImplementer ? extractTaskMentions(`${text(input.prompt)}\n${agent.description}`, state.tasks.map((item) => item.id)) : [];
+  const named = dispatchedTask(agent, state.tasks);
+  const taskId = named?.sure ? named.taskId : mentions.length === 1 ? mentions[0] : undefined;
+  const task = state.tasks.find((item) => item.id === taskId);
+  if (!task || task.status === "completed" || (task.status === "active" && task.assignedAgentId)) return null;
+  // A review or a lookup of the task main works on is not its assignee, unless the task itself is a review or a design.
+  const assignable = isImplementer || task.kind === "review" || task.kind === "design";
+  if (task.status === "active" && !assignable) return null;
+  const key = { goalId: state.goal.id, sessionId: payload?.session_id ?? null };
+  const previous = await readHookGuard(goalRoot, "dispatch-sync");
+  const told = previous?.goalId === key.goalId && previous?.sessionId === key.sessionId && Array.isArray(previous.told) ? previous.told : [];
+  const entry = `${task.id}:${task.status}`;
+  if (told.includes(entry)) return null;
+  await writeHookGuard(goalRoot, "dispatch-sync", { ...key, told: [...told, entry].slice(-DISPATCH_SYNC_GUARD_MAX) });
+  const id = plainName(task.id);
+  const started = [payload?.tool_response?.agentId, agent.name].find((value) => typeof value === "string" && /^[\w.-]{1,64}$/.test(value));
+  const assign = `goal assign --task ${id} --agent ${started ?? "<agent-id>"}`;
+  if (task.status === "active") {
+    return ko
+      ? `Pota: ${id}의 에이전트를 dispatch했지만 goal에 담당자가 없습니다. ${assign}로 기록하세요(effort·model 기록도 함께).`
+      : `Pota: an agent was dispatched for ${id}, but the goal has nobody assigned to it. Record it: ${assign} (with its effort and model).`;
+  }
+  let refusal = null;
+  try {
+    if (task.approvalGate === true) throw new Error(`Task ${id} has a manual approval gate`);
+    assertCanBeActive(state.tasks, task, state.tasks.filter((item) => item.status === "active"));
+  } catch (error) {
+    refusal = plainText(error instanceof Error ? error.message : error, 400);
+  }
+  const activate = `goal task --task ${id} --status active`;
+  if (ko) {
+    return `Pota: ${id}의 에이전트를 dispatch했지만 goal에서는 아직 ${task.status}입니다. ${refusal
+      ? `지금은 활성화가 거부됩니다(${refusal}). 그 원인을 먼저 해결한 뒤`
+      : "지금"} ${activate}${assignable ? `와 ${assign}를` : "를"} 실행하세요.`;
+  }
+  return `Pota: an agent was dispatched for ${id}, but the goal still has it ${task.status}. ${refusal
+    ? `Activation would be refused now (${refusal}); clear that first, then run`
+    : "Run"} ${activate}${assignable ? ` and ${assign}` : ""}.`;
 }
 
 // Files written through shell commands never reach PostToolUse, so a task-list step looks them up in git: a changed

@@ -4,6 +4,8 @@
 
 ## Active Plans
 
+- [dag-live-agents](docs/plan/dag-live-agents.md): DAG 카드에 실제 에이전트 상태 반영, 동시 실행 상한 12, 2.16.0 릴리스
+
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.

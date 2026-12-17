@@ -4,6 +4,7 @@ const contextLimits = {
   taskTitle: 40,
   roadmapWindow: 3,
   parallelTitle: 16,
+  parallelTasks: 4,
   memoryBlock: 640,
   planBlock: 320,
   memoryLines: 8,
@@ -148,7 +149,8 @@ function approvalGateLine(ko, gatedTasks, usedLength) {
 function parallelLine(ko, state) {
   const active = state.tasks.filter((task) => task.status === "active");
   if (active.length < 2) return "";
-  const list = active.map((task) => `${clipText(task.id, contextLimits.roadmapTaskId)} (${clipText(task.title, contextLimits.parallelTitle)})`).join(", ");
+  const rest = active.length - contextLimits.parallelTasks;
+  const list = active.slice(0, contextLimits.parallelTasks).map((task) => `${clipText(task.id, contextLimits.roadmapTaskId)} (${clipText(task.title, contextLimits.parallelTitle)})`).join(", ") + (rest > 0 ? `, +${rest}` : "");
   return `${ko ? "병렬 active" : "Parallel active"}: ${list}`;
 }
 

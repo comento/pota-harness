@@ -30,6 +30,8 @@ const MESSAGES = {
     views: { previous: "이전", current: "현재", next: "다음", all: "전체" },
     refresh: "↻",
     state: { completed: "완료", active: "실행 중", ready: "준비됨", waiting: "대기", blocked: "막힘" },
+    agentEnded: "에이전트 종료",
+    agentDone: { evidence: "작업 끝 · 증거 대기", completion: "작업 끝 · 완료 처리 대기", stopped: "에이전트 중단됨" },
     deps: (count) => `선행 ${count}개`,
     after: "선행",
     evidence: "증거",
@@ -103,6 +105,8 @@ const MESSAGES = {
     views: { previous: "Previous", current: "Current", next: "Next", all: "All" },
     refresh: "↻",
     state: { completed: "done", active: "running", ready: "ready", waiting: "waiting", blocked: "blocked" },
+    agentEnded: "Agents ended",
+    agentDone: { evidence: "work ended · awaiting evidence", completion: "work ended · awaiting completion", stopped: "agent stopped" },
     deps: (count) => `${count} ${count === 1 ? "dep" : "deps"}`,
     after: "after",
     evidence: "evidence",
@@ -233,6 +237,14 @@ export function roleLine(task, separator) {
     .join(separator);
 }
 
+/** @param {DagTask} task @param {TaskState} state @param {Locale} locale */
+export function stateLabel(task, state, locale) {
+  const words = messages(locale);
+  if (!task.agentDone) return words.state[state];
+  if (task.agentDone === "stopped") return words.agentDone.stopped;
+  return task.requiredEvidence.every((kind) => task.evidence.includes(kind)) ? words.agentDone.completion : words.agentDone.evidence;
+}
+
 /**
  * The card's four lines before truncation, and its full hover text.
  * @param {DagNode} node
@@ -242,7 +254,8 @@ export function cardLines(node, ctx) {
   const words = messages(ctx.locale);
   const task = node.task;
   const times = ctx.timeline?.[task.id] ?? {};
-  let status = words.state[node.state];
+  const state = stateLabel(task, node.state, ctx.locale);
+  let status = state;
   if (node.state === "active") {
     const since = times.activeAt ?? (task.updatedAt > 0 ? task.updatedAt : undefined);
     if (since !== undefined && ctx.minute > 0) status += ` · ${formatElapsed(ctx.minute - since, ctx.locale)}`;
@@ -263,7 +276,7 @@ export function cardLines(node, ctx) {
   }
   const tooltip = [
     `${task.id} · ${task.title}`,
-    `${words.state[node.state]}${task.blocker ? ` — ${task.blocker}` : ""}`,
+    `${state}${task.blocker ? ` — ${task.blocker}` : ""}`,
     task.approvalGate === true ? `⏸ ${words.gateBadge}` : null,
     task.dependsOn.length > 0 ? `${words.after}: ${task.dependsOn.join(", ")}` : null,
     required.length > 0 ? `${words.evidence}: ${task.evidenceUnknown ? words.unknown : required.map((kind) => `${kind} ${task.evidence.includes(kind) ? "●" : "○"}`).join(", ")}` : null,
@@ -279,7 +292,7 @@ const NEXT_UP_LIMIT = 5;
 
 /**
  * What sits under the graph, as data: running tasks with their agent's latest call and each evidence kind,
- * blocked tasks, what is next with what it waits on, and running agents no task could be matched to.
+ * tasks whose agent ended without their evidence, blocked tasks, what is next with what it waits on, and running agents no task could be matched to.
  * @param {DagSnapshot} snapshot
  * @param {Record<string, string>} agentTask
  * @param {DagAgent[]} agents
@@ -308,13 +321,15 @@ export function detailSections(snapshot, agentTask, agents, ctx) {
       evidence: task.evidenceUnknown ? [] : task.requiredEvidence.map((kind) => ({ kind, done: task.evidence.includes(kind) })),
     };
   });
+  const awaiting = snapshot.tasks.filter((item) => item.agentDone)
+    .map((task) => ({ id: task.id, title: task.title, who: `@${task.assignedAgentId}`, state: stateLabel(task, "ready", ctx.locale) }));
   const blocked = snapshot.tasks.filter((item) => item.status === "blocked")
     .map((task) => ({ id: task.id, title: task.title, reason: task.blocker ?? "" }));
   const byId = new Map(snapshot.tasks.map((item) => [item.id, item]));
   // Next up: pending tasks whose dependencies are all done or running, with what each one waits on.
   const settled = (dep) => !byId.has(dep) || byId.get(dep).status === "completed";
-  const upcoming = snapshot.tasks.filter((item) => item.status === "pending"
-    && item.dependsOn.every((dep) => settled(dep) || byId.get(dep).status === "active"));
+  const upcoming = snapshot.tasks.filter((item) => item.status === "pending" && !item.agentDone
+    && item.dependsOn.every((dep) => settled(dep) || byId.get(dep).status === "active" || byId.get(dep).agentDone));
   const next = upcoming.slice(0, NEXT_UP_LIMIT).map((task) => ({
     id: task.id,
     title: task.title,
@@ -322,7 +337,7 @@ export function detailSections(snapshot, agentTask, agents, ctx) {
   }));
   const strays = agents.filter((item) => item.status === "running" && item.id !== "main" && agentTask[item.id] === undefined)
     .map((agent) => ({ id: agent.id, name: agent.name ?? (agent.description || agent.id.slice(0, 8)), activity: agent.activity }));
-  return { running, blocked, next, more: Math.max(0, upcoming.length - NEXT_UP_LIMIT), strays };
+  return { running, awaiting, blocked, next, more: Math.max(0, upcoming.length - NEXT_UP_LIMIT), strays };
 }
 
 /**
@@ -343,7 +358,7 @@ export function runningTaskRows(task, locale) {
 }
 
 /**
- * The rows after the running tasks: blocked, next up, and agents no task was matched to.
+ * The rows after the running tasks: awaiting evidence, blocked, next up, and agents no task was matched to.
  * @param {DetailSections} sections
  * @param {Locale} locale
  * @returns {Row[]}
@@ -352,6 +367,7 @@ export function restRows(sections, locale) {
   const words = messages(locale);
   /** @type {Row[]} */
   const rows = [];
+  for (const task of sections.awaiting) rows.push({ text: `○ ${task.title} — ${task.who} · ${task.state}`, tone: "ready" });
   for (const task of sections.blocked) rows.push({ text: `! ${task.title} — ${task.reason || words.state.blocked}`, tone: "bad" });
   if (sections.next.length > 0) rows.push({ text: words.nextUp, tone: "dim", bold: true });
   for (const task of sections.next) {

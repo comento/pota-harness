@@ -53,7 +53,7 @@ Paths: scripts/pota-goal*.mjs
 - goal 완료에는 모든 task completed와 fresh goal evidence가 필요하다. goal evidence가 마지막 task receipt보다 뒤에 기록됐으면 task 증거는 존재만 확인하고, 아니면 task freshness를 다시 검사한다. 출처: `scripts/pota-goal-operations-mutations.mjs:20-34`.
 - `goal finish`는 active task 완료, goal evidence 1회 기록, goal 완료를 한 번에 한다. stale task 증거면 거부한다. 출처: `test/goal-state.test.mjs` "goal finish …" 2개 케이스.
 - `completionCriteria`(`--criteria`)는 advisory이며 강제하지 않는다. 완료는 required evidence로만 막는다. 출처: `GOAL_STATE_CONTRACT.completionCriteria`, `goal --help` 둘째 줄(`pota-goal-cli.mjs:7-10`).
-- 한도: planId 128자, taskId 64자, planId+taskId 160자, 동시 active task 4개. 병렬 task는 `dependsOn`과 겹치지 않는 `writeScope`가 필요하다. 출처: `pota-goal-state-validation.mjs:4-9`, `test/goal-dag.test.mjs`.
+- 한도: planId 128자, taskId 64자, planId+taskId 160자, 동시 active task 12개(2.16.0, 이전 4개). 2.15.1 이하는 active가 5개 이상인 상태 파일을 읽지 못하므로 모든 호스트를 갱신하고 세션을 다시 시작한다. 병렬 task는 `dependsOn`과 겹치지 않는 `writeScope`가 필요하다. 출처: `pota-goal-state-validation.mjs:4-9`, `test/goal-dag.test.mjs`.
 
 ### 요청 계약 게이트와 스티어링 기록(1.4.0)
 

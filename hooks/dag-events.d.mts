@@ -1,10 +1,10 @@
 import type { DagAgent, DagSnapshot, DagState, DagTask, DagUi } from "../types";
 
 export type AgentEvent =
-  | { type: "spawn"; id: string; name: string | null; description: string; model: string | null; parentId: string | null; mentions: string[]; at: number }
+  | { type: "spawn"; id: string; name: string | null; agentType?: string | null; description: string; model: string | null; parentId: string | null; mentions: string[]; at: number }
   | { type: "call"; id: string; activity: string; at: number }
-  | { type: "done"; id: string; at?: number }
-  | { type: "sync"; running: string[] };
+  | { type: "done"; id: string; at?: number; stopped?: boolean }
+  | { type: "sync"; running: string[]; waiting?: string[]; stopped?: string[] };
 export type RecentGoal = { goalId?: string; status?: string; endedAt?: string | number | null; taskEvidence?: Record<string, Record<string, number>> };
 /** `root` is null when the command's directory could not be read. */
 export type Observation = { root: string | null; planned: boolean };
@@ -45,7 +45,16 @@ export declare function parsePotaGoalCommand(command: string): { subs: string[];
 export declare function describeToolCall(e: Record<string, unknown>): string;
 export declare function extractTaskMentions(text: string, taskIds: readonly string[]): string[];
 export declare function reduceAgents(prev: readonly DagAgent[], event: AgentEvent): DagAgent[];
-export declare function resolveAgentTasks(agents: readonly DagAgent[], tasks: readonly DagTask[]): Record<string, string>;
+export declare function dispatchedTask(
+  agent: Pick<DagAgent, "name" | "type" | "description">,
+  tasks: readonly Pick<DagTask, "id" | "title">[],
+): { taskId: string; sure: boolean } | undefined;
+export declare function resolveAgentTasks(agents: readonly DagAgent[], tasks: readonly DagTask[], since?: number): Record<string, string>;
+export declare function overlayAgents(
+  snapshot: DagSnapshot,
+  agents: readonly DagAgent[],
+  timeline: DagState["timeline"],
+): { snapshot: DagSnapshot; agentTask: Record<string, string>; signature: string };
 export declare function initialDagState(): DagState;
 export declare function reduceDagState(
   prev: DagState | null,

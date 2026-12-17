@@ -20,7 +20,7 @@
  *   route: "light" | "heavy" | null, kind: "design" | null, effort: string | null, model: string | null,
  *   effectiveModel: string | null, requiredEvidence: string[], evidence: string[], evidenceUnknown?: true, writeScope: string[] | null,
  *   blocker: string | null, createdAt: number, updatedAt: number,
- *   approvalGate?: boolean, receipts?: DagTaskReceipt[],
+ *   approvalGate?: boolean, receipts?: DagTaskReceipt[], agentDone?: "ended" | "stopped",
  *   resolvedModel?: string, resolvedEffort?: string, resolvedTier?: string, transcript?: DagTaskTranscript
  * }} DagTask
  * @typedef {{
@@ -278,20 +278,20 @@ export function reduceEdges(tasks) {
 export function taskState(task, byId) {
   if (task.status === "completed" || task.status === "active" || task.status === "blocked") return task.status;
   const depsDone = task.dependsOn.every((dep) => !byId.has(dep) || byId.get(dep).status === "completed");
-  return depsDone ? "ready" : "waiting";
+  return depsDone || task.agentDone ? "ready" : "waiting";
 }
 
 const depsDone = (task, byId) => task.dependsOn.every((dep) => !byId.has(dep) || byId.get(dep).status === "completed");
 
 /**
- * The focus set F: running and blocked-but-unblocked tasks, else ready tasks, else the last wave.
+ * The focus set F: running, agent-done and blocked-but-unblocked tasks, else ready tasks, else the last wave.
  * @param {DagSnapshot} snapshot
  * @returns {string[]}
  */
 export function focusIds(snapshot) {
   const tasks = snapshot.tasks;
   const byId = new Map(tasks.map((item) => [item.id, item]));
-  const working = tasks.filter((item) => item.status === "active" || (item.status === "blocked" && depsDone(item, byId)));
+  const working = tasks.filter((item) => item.status === "active" || item.agentDone || (item.status === "blocked" && depsDone(item, byId)));
   if (working.length > 0) return working.map((item) => item.id);
   const ready = tasks.filter((item) => taskState(item, byId) === "ready");
   if (ready.length > 0) return ready.map((item) => item.id);
