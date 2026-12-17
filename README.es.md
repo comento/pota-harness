@@ -191,7 +191,7 @@ Para ahorrar tokens, define primero un test contract con requisitos, invariantes
 
 `pota <command>` significa abajo `node "<pluginRoot>/scripts/pota.mjs" <command>`, con la ruta de la línea `Pota CLI:` del inicio de sesión (ver [Running the Pota CLI](#running-the-pota-cli)).
 
-- `pota doctor [--json]`: diagnóstico de solo lectura de esta copia del plugin y de `~/.pota`: versión, `pluginRoot`, Node.js (18 o posterior), si `POTA_HOME` admite escritura, si coinciden las cuatro superficies de versión de esta copia, los archivos requeridos, la instalación 1.x (`none`, `present <version>` o `blocked <reason>`), el último informe de eliminación por host con las rutas conservadas y los comandos manuales, y las líneas de estado no bloqueantes `plugin-auto-update:` y `comment-checker:`. Nunca compara las copias de otros hosts. Exit 1 si falla una comprobación, 2 si hay un error de uso.
+- `pota doctor [--json]`: diagnóstico de solo lectura de esta copia del plugin y de `~/.pota`: versión, `pluginRoot`, Node.js (18 o posterior), si `POTA_HOME` admite escritura, si coinciden las cuatro superficies de versión de esta copia, los archivos requeridos, la instalación 1.x (`none`, `present <version>` o `blocked <reason>`), el último informe de eliminación por host con las rutas conservadas y los comandos manuales, y las líneas de estado no bloqueantes `agy-delegation:`, `plugin-auto-update:` y `comment-checker:`. Nunca compara las copias de otros hosts. Exit 1 si falla una comprobación, 2 si hay un error de uso.
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: ejecuta a mano la eliminación de la instalación 1.x. `status` muestra lo que haría una ejecución y los últimos informes; `run` necesita `--host <host>` o `--all` (todos los hosts, también los que aún no tienen el plugin), y `--dry-run` muestra el plan sin cambiar nada. Exit 1 si la eliminación se rechaza, 2 si hay un error de uso.
 - `pota toolcheck`: detecta repository stacks y revisa required tools; solo ejecuta un installer compatible aprobado, o devuelve `installer-unavailable`.
 - `pota cleanup --root <repo>`: por defecto informa en modo read-only el residuo legacy `.pota` local al proyecto. `--yes` migra/reconcilia active state válido al almacén user-home, elimina solo residuos conocidos de state/lock/tool, conserva archivos desconocidos y poda el directorio solo si queda vacío.
@@ -285,8 +285,38 @@ Las instrucciones reutilizables de Pota están escritas en inglés para uso glob
 ## Delegation
 
 - `explorer`: maneja read-only codebase discovery, impact analysis, pattern searches y read-only verification cuando está disponible.
-- `ui-designer`: maneja borradores de UI frontend, layouts, marcado, CSS/estilos, tokens de diseño y componentes de presentación simples sin cambiar la lógica de negocio ni los contratos de API/estado (en Antigravity se ejecuta nativamente en Gemini; en Claude Code/Codex ejecuta preflight de `agy` CLI y hace fallback automático al modelo actual del host si no está disponible).
+- `ui-designer`: maneja borradores de UI frontend, layouts, marcado, CSS/estilos, tokens de diseño y componentes de presentación simples sin cambiar la lógica de negocio ni los contratos de API/estado (en Antigravity se ejecuta nativamente en Gemini; en Claude Code/Codex delega en Gemini mediante la CLI `agy` y hace fallback al modelo actual del host si `agy` no puede terminar).
 - `worker`: maneja bounded implementation o verification tasks con file ownership claro.
 - Main session: mantiene local el urgent blocking work cuando el siguiente paso depende inmediatamente del resultado.
 
 Cada delegation prompt usa seis secciones: TASK, EXPECTED OUTCOME, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT.
+
+### Gemini Delegation From Claude Code
+
+En Claude Code, `ui-designer` ejecuta `agy -p` para que Gemini edite archivos de UI. **El prompt de la tarea y los archivos del repositorio que lee `agy` se envían a Google Gemini.** Pota no puede conceder este permiso por ti y nunca modifica tu configuración sin tu aprobación explícita. Sin una configuración, auto mode puede rechazar la llamada (`[Unsanctioned Communication]`); en ese caso `ui-designer` hace el trabajo con el modelo del host e informa del rechazo. `pota doctor` muestra si existe la configuración (`agy-delegation:`).
+
+Para auto mode, añade esto a `~/.claude/settings.json`. Claude Code ignora `autoMode` en la configuración del proyecto. Su classifier sigue revisando cada llamada:
+
+```json
+{
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+    ]
+  }
+}
+```
+
+Para los demás modos de permisos, permite el propio comando. Esta regla también funciona en auto mode, pero las llamadas que coinciden se saltan el classifier:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(agy -p *)"],
+    "deny": ["Bash(agy *--dangerously-skip-permissions*)"]
+  }
+}
+```
+
+Para probar una configuración en una sola sesión, pásala con `claude --settings <file>`. `agy` se ejecuta con una configuración válida solo para esa ejecución: puede leer y editar archivos del repositorio y listarlos con `ls` y `git ls-files`, los demás comandos de shell se rechazan y tu configuración global de `agy` no cambia.

@@ -15,7 +15,28 @@ Use for:
 Host-aware execution strategy:
 
 - On Antigravity: run natively on the session's Gemini model; never invoke `agy` CLI from inside Antigravity.
-- On Claude Code / Codex: run self-preflight `command -v agy && agy models`. If `agy` is available and authenticated, delegate the scoped UI draft/edit via `agy -p "<prompt>" --model gemini-4-neon-medium --mode accept-edits --disable-slash-commands --print-timeout 5m` (passing the design system/CSS stack, reference component paths, and exact `writeScope`), then inspect `git diff` and verify build/typecheck. If `agy` is unavailable, unauthenticated, or fails, automatically fall back to the current host model and record `Fallback: <reason>` in the final report.
+- On Claude Code / Codex: delegate the edit to Gemini with `agy` as described below; a small task is no reason to skip it. If the assignment says `AGY: unavailable (<reason>)`, do not call `agy`: use the host model and report that reason. If it says `AGY: available`, skip the preflight. Otherwise run `command -v agy && agy models` once.
+
+Delegating to `agy`:
+
+1. `agy` sends the prompt and every file it reads to Google Gemini. Never pass it files that hold passwords, keys, tokens, or personal data, and never paste their content into the prompt.
+2. Find the files yourself first. Record `git status --short` and the `writeScope` diff, so existing changes are not mistaken for `agy`'s.
+3. Write a prompt with the task, the design system/CSS stack, absolute paths of the files to edit and of the reference files, the exact `writeScope`, and the paths it must not read. State that it reads, creates, and edits with file tools, that the only shell commands available are `ls` and `git ls-files` (one per call, no pipes, redirects, or substitutions), that you run build, typecheck, and `git diff`, and that it ends with `DONE: <changed files>`. Leave double quotes, backticks, and `$` out of the prompt; the shell would interpret them.
+4. Run it from the repository root as a Bash call that contains only this command, starting with `agy -p`: no `cd`, `git`, `echo`, pipe, or redirect in the same call, because a permission rule for `agy` does not cover them. Use a 330000 ms timeout. `--settings` applies to this run only. Every path the prompt says not to read, and every sensitive file or directory you know of in the repository, also needs its own `"read_file(<path>)"` in `deny`: the prompt alone does not stop a read. Globs such as `**/*.key` are ignored without a warning.
+
+```sh
+agy -p "<prompt>" --model gemini-4-neon-medium --mode accept-edits --disable-slash-commands --print-timeout 5m --output-format json --settings '{"allowNonWorkspaceAccess":false,"permissions":{"allow":["command(ls)","command(git ls-files)"],"deny":["command(regex:([^lg].*|l[^s].*|g[^i].*|gi[^t].*))","command(regex:git ([^l].*|l[^s].*))"]}}'
+```
+
+5. Exit code 0 and `"status": "SUCCESS"` do not prove success. The run failed if the exit code is not 0, `response` is empty, `denied_actions` is present, the output contains `auto-denied` or `no output produced`, or `writeScope` has no new change.
+6. Check the `writeScope` diff after every run, failed ones included: a failed run may already have edited files. Then run build/typecheck yourself.
+
+When `agy` does not finish:
+
+- `agy` may start its own subagents. If `denied_actions` names only `Subagent` or `DefineSubagent`, a `PreToolUse` hook in the user's `agy` configuration probably answered `ask`, which headless mode denies. Continue that conversation once: same command, plus `--conversation <conversation_id>`, with a prompt saying that subagents are unavailable in this run and that it must finish the remaining work itself.
+- If Claude Code denies the `agy` call, do not retry it, reword it, or reach `agy` through another tool or script.
+- For any other failure, review the partial edits inside `writeScope`, keep what is correct, and finish on the host model. Never revert changes that were there before or that belong to others.
+- When the host model did the work, report `Fallback: <Claude Code | agy>: <original message>`, naming who refused and quoting the message. Never use `--dangerously-skip-permissions`, and never change the user's Claude Code or `agy` settings.
 
 Scope and safety rules:
 
