@@ -68,7 +68,7 @@ agy plugin install https://github.com/comento/pota-harness
 | | Claude Code | Codex / ChatGPT Desktop | Antigravity CLI |
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
-| Hooks | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop | 同じ 5 つ(`/hooks` で承認した後) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop。SubagentStop なし |
+| Hooks | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop (`/hooks` で承認した後) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop。SubagentStop なし |
 | Agents `explorer`, `ui-designer`, `worker` | あり(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)を orchestrator が dispatch prompt の先頭に入れる(Codex plugin は agent を登録できないため) | あり(plugin の `agents/`) |
 | DAG パネル | mod pane。mod コマンド `/dag` で開く | MCP App(`pota-dag` server)。`$pota-dag` で開く | MCP App(`pota-dag` server)。`/pota-dag` で開く |
 
@@ -192,6 +192,7 @@ root files は短く保ち、詳細は `docs/` に移すことで、agents が�
 以下の `pota <command>` は、session start の `Pota CLI:` 行に出た path で実行する `node "<pluginRoot>/scripts/pota.mjs" <command>` です([Running the Pota CLI](#running-the-pota-cli) を参照)。
 
 - `pota doctor [--json]`: この plugin copy と `~/.pota` を読むだけの診断です。version、`pluginRoot`、Node.js(18 以上)、`POTA_HOME` に書き込めるか、この copy の 4 つの version surface が一致するか、必須 files、1.x install(`none`、`present <version>`、`blocked <reason>`)、host ごとの最後の削除 report(残した path と手動 command を含む)、非失敗の `agy-delegation:`、`plugin-auto-update:`、`comment-checker:` の状態行を表示します。他の host の copy とは比較しません。check が失敗すると exit 1、usage error は exit 2 です。
+- `pota agy status|allow|decline`: Claude Code で `ui-designer` が `agy` を通じて UI 作業を Google Gemini に送ってよいかを表示・記録します([詳細](#gemini-delegation-from-claude-code))。
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 1.x install の削除を手動で実行します。`status` は実行した場合の内容と最後の report を表示します。`run` には `--host <host>` か `--all`(plugin をまだ入れていない host も含むすべての host)が必要で、`--dry-run` は何も変えずに計画だけを表示します。削除が拒否されると exit 1、usage error は exit 2 です。
 - `pota toolcheck`: repository stacks と required tools を確認し、承認済み supported installer だけを実行します。それ以外は `installer-unavailable` です。
 - `pota cleanup --root <repo>`: 既定では legacy project-local `.pota` residue を read-only で報告します。`--yes` は valid active state を user-home store に移行・調整し、known state/lock/tool residue のみ削除し、unknown files を保持して空の場合だけ directory を削除します。
@@ -295,6 +296,8 @@ Pota の reusable instructions は global use のため英語で書かれてい�
 
 Claude Code では、`ui-designer` が `agy -p` を実行して UI ファイルの編集を Gemini に任せます。**作業の指示文と、`agy` が読むリポジトリのファイルは Google Gemini に送信されます。** Pota がこの権限を代わりに与えることはできず、明示的な承認なしに設定ファイルを変更することもありません。設定がないと auto mode が呼び出しを拒否することがあり(`[Unsanctioned Communication]`)、その場合 `ui-designer` は host model で作業し、拒否の理由を報告します。設定の有無は `pota doctor` の `agy-delegation:` 行で確認できます。
 
+`agy` がインストール済みでまだ選択していない場合、Pota は最初の `ui-designer` 呼び出しの直前に一度だけ確認します。同意すると `pota agy allow` が下記の `autoMode.allow` の文を `~/.claude/settings.json` に追加し、ほかの設定は変えません。断ると `pota agy decline` が `~/.pota/agy-delegation.json` に記録し、以後は確認せず host model で作業します。auto mode では Claude が自分の権限を広げられないため、自分で実行する `allow` コマンドを表示します。現在の選択は `pota agy status` で確認でき、どちらのコマンドもいつでも自分で実行できます。`pota agy decline` は委任を止めますが、設定に追加した文は削除しません。
+
 auto mode では `~/.claude/settings.json` に次を追加します。Claude Code はプロジェクト設定の `autoMode` を無視します。classifier は引き続き呼び出しごとに検査します。
 
 ```json
@@ -319,4 +322,4 @@ auto mode では `~/.claude/settings.json` に次を追加します。Claude Cod
 }
 ```
 
-1 セッションだけ試すには `claude --settings <file>` で渡します。`agy` はその実行だけに適用される設定で動きます。リポジトリ内のファイルを読み書きし、`ls` と `git ls-files` で一覧を表示できますが、他のシェルコマンドは拒否されます。グローバルな `agy` 設定は変わりません。
+Pota が同意とみなすのは `~/.claude/settings.json` と自分の `.claude/settings.local.json` だけで、リポジトリにコミットされたルールや `claude --settings` で渡したルールは数えません。`agy` はその実行だけに適用される設定で動きます。リポジトリ内のファイルを読み書きし、`ls` と `git ls-files` で一覧を表示できますが、他のシェルコマンドは拒否されます。グローバルな `agy` 設定は変わりません。

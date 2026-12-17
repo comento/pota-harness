@@ -4,7 +4,7 @@
 
 ## Active Plans
 
-- [dag-live-agents](docs/plan/dag-live-agents.md): DAG 카드에 실제 에이전트 상태 반영, 동시 실행 상한 12, 2.16.0 릴리스
+- [agy-consent](docs/plan/agy-consent.md): `ui-designer`를 처음 쓸 때 Gemini 위임을 한 번 묻고 설정, 2.17.0 릴리스
 
 ## Superseded Plans
 
@@ -14,6 +14,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [dag-live-agents](docs/plan/dag-live-agents.md): DAG 카드에 실제 에이전트 상태 반영, 동시 실행 상한 12, 2.16.0 릴리스
 - [ui-designer-agy-permissions](docs/plan/ui-designer-agy-permissions.md): ui-designer의 agy 위임 권한 실패 수정(세션 전용 설정, 실패 판정, doctor·README 안내)
 - [goal-list-sync](docs/plan/goal-list-sync.md): 앱 작업 목록만 진행되고 goal이 멈춘 세션을 턴 중간에 알리기, 2.15.1 릴리스
 - [state-sync-steer-triage-gates](docs/plan/state-sync-steer-triage-gates.md): 2.15.0 릴리스. goal 하위 명령 도움말, triage 완료 게이트, 계획 단계 구현 권고·Stop 1회 차단, 스티어 캡슐
@@ -33,4 +34,3 @@
 - [noncode-verification-and-loop-check](docs/plan/noncode-verification-and-loop-check.md): 비코드 작업의 확인 방법과 반복 처리 규칙, goal 없는 Stop 문장은 측정 뒤 제외, `2.12.0` 릴리스
 - [dormant-followups](docs/plan/dormant-followups.md): 계획 경로·측정 도구·긴 루프 측정·미확인 Stop 문장·지연 내려받기·hook 감지 확대·doctor 표시·저장소 밖 한 줄 생략, `2.12.0` 릴리스
 - [comment-checker-defer](docs/plan/comment-checker-defer.md): 주석 검사를 코드 수정에만 적용하고 유사 도구가 있으면 물러남, `2.12.0` 릴리스
-- [quiet-idle-capsule](docs/plan/quiet-idle-capsule.md): idle 캡슐 한 줄화, 기존 체계 존중, 발견한 이상 확인 규칙, `2.11.0` 릴리스

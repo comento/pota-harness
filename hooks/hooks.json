@@ -24,6 +24,31 @@
         ]
       }
     ],
+    "PreToolUse": [
+      {
+        "matcher": "^(Agent|Task)$",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/pota-state.mjs\" pre-tool-use claude",
+            "timeout": 10,
+            "statusMessage": "Pota: checking whether Gemini delegation was approved"
+          }
+        ]
+      },
+      {
+        "matcher": "^Bash$",
+        "hooks": [
+          {
+            "type": "command",
+            "if": "Bash(agy *)",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/scripts/pota-state.mjs\" pre-tool-use claude",
+            "timeout": 10,
+            "statusMessage": "Pota: checking whether Gemini delegation was approved"
+          }
+        ]
+      }
+    ],
     "PostToolUse": [
       {
         "matcher": "^(apply_patch|write|Write|edit|Edit|multi_edit|multiedit|MultiEdit|Agent|Task|mcp__ccd_turn__update_plan|TodoWrite|TaskUpdate)$",

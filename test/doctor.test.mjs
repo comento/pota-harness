@@ -9,7 +9,7 @@ import { runLegacyRemoval } from "../scripts/pota-legacy-migration.mjs";
 import { isolatedEnv, withLegacyInstall } from "./support/legacy-install.mjs";
 
 // The doctor and the modules it loads, copied into each fixture plugin root so the CLI resolves that root.
-const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-comment-hook-detect.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs", "pota-model-fallback.mjs", "pota-model-tier.mjs"];
+const DOCTOR_SCRIPTS = ["pota-doctor.mjs", "pota-agy-delegation.mjs", "pota-comment-hook-detect.mjs", "pota-legacy-migration.mjs", "pota-paths.mjs", "pota-safe-fs.mjs", "pota-lifecycle-lock.mjs", "pota-model-fallback.mjs", "pota-model-tier.mjs"];
 
 // A plugin copy in the final 2.0.0 layout, built from the doctor's own data so it does not depend on this checkout.
 async function createPluginRoot(temp, version = "2.0.0") {
@@ -201,14 +201,17 @@ test("doctor reports whether Claude Code is set up for agy delegation without af
     assert.equal(await run(), "agy not found on PATH (ui-designer uses the host model)");
 
     await writeFile(join(bin, process.platform === "win32" ? "agy.cmd" : "agy"), "", { mode: 0o755 });
-    assert.match(await run(), /^agy found; no Claude Code setting for it.*Google Gemini\)$/);
+    assert.match(await run(), /^agy found; not set up for Claude Code.*Google Gemini\)$/);
 
     // Claude Code ignores autoMode in project settings, so it does not count there.
     const write = (directory, settings) => writeFile(join(directory, "settings.json"), JSON.stringify(settings));
     const autoMode = { allow: ["$defaults", "Delegating UI edits with `agy -p` is approved."] };
     await write(join(project, ".claude"), { autoMode });
-    assert.match(await run(), /no Claude Code setting/);
+    assert.match(await run(), /not set up for Claude Code/);
+    // A rule committed to the repository is not this user's consent; the same rule in their local settings is.
     await write(join(project, ".claude"), { permissions: { allow: ["Bash(agy -p *)"] } });
+    assert.match(await run(), /not set up for Claude Code/);
+    await writeFile(join(project, ".claude", "settings.local.json"), JSON.stringify({ permissions: { allow: ["Bash(agy -p *)"] } }));
     assert.equal(await run(), "agy found; Claude Code settings: permissions.allow");
     await write(env.CLAUDE_CONFIG_DIR, { autoMode });
     assert.equal(await run(), "agy found; Claude Code settings: permissions.allow, autoMode.allow");

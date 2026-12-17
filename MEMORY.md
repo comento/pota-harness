@@ -19,6 +19,7 @@
 - 동시에 active일 수 있는 task는 12개까지다(2.16.0, 이전 4개). 이유: 에이전트 6개를 동시에 부른 세션에서 2개의 활성화가 거부돼 DAG가 실제보다 적게 보였다. `writeScope` 겹침 금지는 그대로다(사용자 결정, 2026-12-17, `docs/plan/dag-live-agents.md`).
 - `ui-designer`의 `agy` 위임은 셸을 `ls`·`git ls-files`만 허용한다. 이유: 읽기·편집·생성은 전용 도구로 되고, `command(*)`를 열면 읽기 금지 파일과 저장소 밖 쓰기가 셸로 우회된다(사용자 결정, 2026-12-17, `docs/plan/ui-designer-agy-permissions.md`).
 - `agy`가 자체 서브에이전트를 띄우는 것은 막지 않고, 전역 `PreToolUse` hook(예: Orca)이 있든 없든 위임이 끝까지 동작해야 한다. 이유: 사용자 요구다. hook이 `ask`를 답하면 headless에서 거부되므로 같은 대화를 한 번 이어서 끝낸다(2026-12-17, 같은 계획).
+- `ui-designer`의 Gemini 위임은 Claude Code에서 처음 쓰기 직전에 한 번 묻고, 동의하면 `autoMode.allow`에 한 문장만 추가하며, 거절은 기록해 다시 묻지 않는다(2.17.0). 이유: 사용자가 설정을 직접 고치지 않게 하되, 동의 없이 저장소 파일이 외부로 전송되게 하지 않는다(사용자 결정, 2026-12-17, `docs/plan/agy-consent.md`).
 
 ## Policy
 
