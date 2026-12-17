@@ -162,7 +162,7 @@ export function isWithin(root, candidate, platform = process.platform) {
   return path === "" || (!pathApi.isAbsolute(path) && !path.startsWith(`..${pathApi.sep}`) && path !== "..");
 }
 
-function safeEnvironment(root) {
+export function safeEnvironment(root) {
   const pathKey = Object.keys(process.env).find((key) => key.toLowerCase() === "path") ?? "PATH";
   const safePath = (process.env[pathKey] ?? "")
     .split(delimiter)

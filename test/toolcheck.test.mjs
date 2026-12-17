@@ -129,6 +129,76 @@ test("collectEntries does not follow symbolic links outside the repository", asy
   }
 });
 
+test("collectEntries skips other worktrees kept inside the checkout but not submodules", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pota-toolcheck-worktree-"));
+  try {
+    const git = (...args) => {
+      const result = spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", ...args], { cwd: root, encoding: "utf8" });
+      assert.equal(result.status, 0, result.stderr);
+    };
+    git("init", "-q");
+    await writeFile(join(root, "package.json"), "{}\n");
+    await writeFile(join(root, "Cargo.toml"), "");
+    git("add", "-A");
+    git("commit", "-qm", "init");
+    const worktree = join(root, ".claude", "worktrees", "other");
+    git("worktree", "add", "-q", "--detach", worktree);
+    await rm(join(root, "Cargo.toml"));
+    await mkdir(join(root, "sub"));
+    await writeFile(join(root, "sub", ".git"), "gitdir: ../.git/modules/sub\n");
+    await writeFile(join(root, "sub", "go.mod"), "");
+
+    assert.deepEqual(detectStacks(await collectEntries(root)), ["javascript", "go"]);
+    assert.deepEqual(detectStacks(await collectEntries(worktree)), ["javascript", "rust"], "a worktree is still checked as the root");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("collectEntries skips what git ignores and the settings folders of agent tools and editors", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pota-toolcheck-ignored-"));
+  try {
+    const write = async (path, text = "") => {
+      await mkdir(join(root, path, ".."), { recursive: true });
+      await writeFile(join(root, path), text);
+    };
+    await write("package.json", "{}");
+    await write("src/new.go");
+    await write(".claude/hooks/guard.py");
+    await write("out/Main.java");
+    await write("local.php");
+    await write(".gitignore", "/out/\nlocal.php\n");
+    assert.deepEqual(detectStacks(await collectEntries(root)), ["javascript", "php", "java", "go"], "without a repository nothing is known to be ignored");
+    assert.equal(spawnSync("git", ["init", "-q"], { cwd: root }).status, 0);
+    assert.deepEqual(detectStacks(await collectEntries(root)), ["javascript", "go"], "an untracked new file still counts");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("a tool that does the same job satisfies the requirement", async () => {
+  const root = await mkdtemp(join(tmpdir(), "pota-toolcheck-pint-"));
+  try {
+    await writeFile(join(root, "composer.json"), "{}");
+    const report = await createReport({
+      root,
+      platform: "linux",
+      localChecker: (path) => path === join(root, "vendor", "bin", "pint"),
+      runner: (command) => ({ status: ["php", "composer"].includes(command) ? 0 : 1 }),
+    });
+    const byName = Object.fromEntries(report.results.map((result) => [result.name, result]));
+    assert.equal(byName["php-cs-fixer"].ok, true);
+    assert.equal(byName["php-cs-fixer"].satisfiedBy, "pint");
+    assert.equal(byName.phpstan.ok, false);
+    assert.equal(byName.phpstan.satisfiedBy, null);
+    const lines = formatReport(report);
+    assert.ok(lines.includes("DISCOVERED php-cs-fixer - PHP formatting verification (pint does this here)"), lines.join("\n"));
+    assert.match(lines.at(-1), /^Missing tools: 2 \(php: phpactor, phpstan\)\./);
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
 test("buildRequirements leaves unpinned project package installers unavailable", () => {
   const entries = ["package.json", "pnpm-lock.yaml", "tsconfig.json", "pyproject.toml", "composer.json"];
   const requirements = buildRequirements(["typescript", "python", "php"], entries);
@@ -408,7 +478,8 @@ test("the human report lists each missing tool's command or reason and tells the
   assert.notEqual(at, -1);
   assert.equal(lines[at + 1], "  install unavailable: automatic package installation is disabled without pinned package versions");
   assert.equal(lines[at + 2], "  suggested command (manual, unpinned; toolcheck never runs it): pnpm add -D typescript");
-  assert.match(lines.at(-1), /^Missing tools: 2\. Ask the user once whether to install them/);
+  assert.match(lines.at(-1), /^Missing tools: 2 \(typescript: typescript-language-server, tsc\)\. For each language whose files this work edits, ask the user once whether to install its tools/);
+  assert.match(lines.at(-1), /Do not ask about the other languages; name their missing tools in one line of the final report\.$/);
   assert.match(lines.at(-1), /record a blocker if declined or if no user can be asked/);
 });
 
@@ -449,7 +520,7 @@ test("the CLI prints the install question data for a repository with missing too
   assert.equal(human.status, 1, human.stderr);
   assert.match(human.stdout, /^MISSING tsc - TypeScript compiler verification$/m);
   assert.match(human.stdout, /^  suggested command \(manual, unpinned; toolcheck never runs it\): pnpm add -D typescript$/m);
-  assert.match(human.stdout, /^Missing tools: 4\. Ask the user once whether to install them/m);
+  assert.match(human.stdout, /^Missing tools: 4 \(javascript: node, pnpm; typescript: typescript-language-server, tsc\)\. /m);
 
   const json = spawnSync(process.execPath, [cli, "--json", "--root", root], { encoding: "utf8", env });
   assert.equal(json.status, 1, json.stderr);

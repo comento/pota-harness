@@ -164,6 +164,7 @@ Claude Code에서 `ui-designer`를 처음 쓰기 직전에 Gemini(`agy`) 위임�
 
 - 독립 리뷰: 높음 1, 중간 6, 낮음 8. 낮음의 L2(`permissions.deny` 해석)만 반영하지 않았다. 동의를 물은 뒤 Claude Code가 거부하고 호스트 모델로 작업하므로 전송은 없다.
 - 확인하지 못한 것: 실행 중인 세션이 `allow` 직후 새 설정을 바로 읽는지(시험은 세션을 이어서 실행), Windows 실기.
+- 릴리스: comento/pota-harness#109(dev, `706b9a4`), comento/pota-harness#110(main, `c9604d7`), CI 8개씩 통과, 태그 `v2.17.0`, 로컬 플러그인 2.17.0, `pota agy status` allowed
 - Memory promotion: `docs/memory/policy-surfaces.md`, `docs/memory/hook-context.md`, `docs/memory/lifecycle-install.md`, `MEMORY.md` Decisions
 
 ## Status
@@ -173,4 +174,4 @@ Claude Code에서 `ui-designer`를 처음 쓰기 직전에 Gemini(`agy`) 위임�
 - [x] Module acceptance passed
 - [x] Surface integration passed
 - [x] Reviewed
-- [ ] Delivered
+- [x] Delivered
