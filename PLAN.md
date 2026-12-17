@@ -4,8 +4,6 @@
 
 ## Active Plans
 
-- [agy-consent](docs/plan/agy-consent.md): `ui-designer`를 처음 쓸 때 Gemini 위임을 한 번 묻고 설정, 2.17.0 릴리스
-
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -14,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [agy-consent](docs/plan/agy-consent.md): `ui-designer`를 처음 쓸 때 Gemini 위임을 한 번 묻고 설정, 2.17.0 릴리스
 - [dag-live-agents](docs/plan/dag-live-agents.md): DAG 카드에 실제 에이전트 상태 반영, 동시 실행 상한 12, 2.16.0 릴리스
 - [ui-designer-agy-permissions](docs/plan/ui-designer-agy-permissions.md): ui-designer의 agy 위임 권한 실패 수정(세션 전용 설정, 실패 판정, doctor·README 안내)
 - [goal-list-sync](docs/plan/goal-list-sync.md): 앱 작업 목록만 진행되고 goal이 멈춘 세션을 턴 중간에 알리기, 2.15.1 릴리스
@@ -33,4 +32,3 @@
 - [closing-report-and-eval-gaps](docs/plan/closing-report-and-eval-gaps.md): 재현 경로≠원인 규칙, 완료 보고 규칙, 비코드 과제·판정 수정, sonnet 확인, `2.12.0` 릴리스
 - [noncode-verification-and-loop-check](docs/plan/noncode-verification-and-loop-check.md): 비코드 작업의 확인 방법과 반복 처리 규칙, goal 없는 Stop 문장은 측정 뒤 제외, `2.12.0` 릴리스
 - [dormant-followups](docs/plan/dormant-followups.md): 계획 경로·측정 도구·긴 루프 측정·미확인 Stop 문장·지연 내려받기·hook 감지 확대·doctor 표시·저장소 밖 한 줄 생략, `2.12.0` 릴리스
-- [comment-checker-defer](docs/plan/comment-checker-defer.md): 주석 검사를 코드 수정에만 적용하고 유사 도구가 있으면 물러남, `2.12.0` 릴리스
