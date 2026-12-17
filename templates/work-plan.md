@@ -118,7 +118,7 @@ Describe the observable result.
 - Toolcheck command:
 - Required LSP/symbol tools:
 - Required typecheck/lint/verification tools:
-- Missing tools:
+- Missing tools (copy from the `toolcheck` run; `not checked` until it has run, never an assumed `none`):
 - Install approval: asked once and approved, asked once and denied, not asked (non-interactive run), or not needed.
 - Install/bootstrap commands proposed or attempted:
 - Tool blockers:

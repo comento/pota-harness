@@ -9,7 +9,7 @@ const readJson = async (path) => JSON.parse(await readFile(resolve(root, path), 
 test("package and the three host manifests expose the same version", async () => {
   const packageJson = await readJson("package.json");
 
-  assert.equal(packageJson.version, "2.17.0");
+  assert.equal(packageJson.version, "2.17.1");
   for (const path of [".claude-plugin/plugin.json", ".codex-plugin/plugin.json", "plugin.json"]) {
     assert.equal((await readJson(path)).version, packageJson.version, `${path} version`);
   }
@@ -92,8 +92,8 @@ test("work and review surfaces require the Memory promotion decision and forbid 
 
 test("tool readiness surfaces tell the agent to ask the user once before installing missing tools", async () => {
   const skill = await readText("skills/pota-plan/SKILL.md");
-  assert.ok(skill.includes("If tools are missing, ask the user once whether to install them."), "pota-plan step 5");
-  assert.match(await readText("skills/pota-work/SKILL.md"), /ask once before installing missing tools/, "pota-work step 3");
+  assert.ok(skill.includes("If tools for a language you edit are missing, ask the user once."), "pota-plan step 5");
+  assert.match(await readText("skills/pota-work/SKILL.md"), /ask once about missing tools you need/, "pota-work step 3");
 
   const canonical = {
     "skills/pota-plan/planning-rules.md": /^## Tool Readiness Policy$/m,
@@ -102,6 +102,8 @@ test("tool readiness surfaces tell the agent to ask the user once before install
   for (const [path, heading] of Object.entries(canonical)) {
     const policy = (await readText(path)).split(heading)[1].split(/^## /m)[0];
     assert.match(policy, /main agent asks the user once whether to install them/, `${path} asks once`);
+    assert.match(policy, /tools that this work needs/, `${path} asks only about needed tools`);
+    assert.match(policy, /Do not ask about the rest; name them in one line of the final report/, `${path} the rest is reported`);
     assert.match(policy, /proposed install command or the reason no automatic installer exists/, `${path} question content`);
     assert.match(policy, /continue work that does not need (?:the missing|those) tools/i, `${path} keeps working`);
     assert.match(policy, /do not ask again(?: about the same tools)? in this session/, `${path} asks only once per session`);
@@ -130,6 +132,7 @@ test("tool readiness surfaces tell the agent to ask the user once before install
   }
   assert.doesNotMatch(await readText("skills/pota-work/delegation.md"), /Obtain explicit user approval before installing/, "workers cannot ask the user");
 
+  assert.match(await readText("templates/work-plan.md"), /^- Missing tools \(copy from the `toolcheck` run; `not checked` until it has run, never an assumed `none`\):$/m);
   assert.match(await readText("templates/work-plan.md"), /^- Install approval: asked once and approved, asked once and denied, not asked \(non-interactive run\), or not needed\.$/m);
 });
 
