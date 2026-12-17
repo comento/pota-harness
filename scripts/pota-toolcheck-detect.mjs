@@ -1,23 +1,46 @@
-import { lstat, readdir } from "node:fs/promises";
+import { spawnSync } from "node:child_process";
+import { lstat, readdir, readFile } from "node:fs/promises";
 import { join, relative, sep } from "node:path";
-import { commandOk } from "./pota-toolcheck-runtime.mjs";
+import { commandOk, safeEnvironment } from "./pota-toolcheck-runtime.mjs";
+
+const SKIPPED_DIRECTORIES = new Set([".git", ".pota", "node_modules", "vendor", "target", ".venv", "__pycache__"]);
+// Settings and helper scripts of editors and agent tools say nothing about what the project is written in.
+const TOOL_DIRECTORIES = new Set([".claude", ".codex", ".agents", ".gemini", ".cursor", ".windsurf", ".vscode", ".idea"]);
 
 export async function collectEntries(base) {
   const output = [];
+  const ignored = gitIgnoredPaths(base);
   async function walk(dir) {
     for (const entry of await readdir(dir)) {
-      if ([".git", ".pota", "node_modules", "vendor", "target", ".venv", "__pycache__"].includes(entry)) continue;
+      if (SKIPPED_DIRECTORIES.has(entry) || TOOL_DIRECTORIES.has(entry)) continue;
       const path = join(dir, entry);
       const relativePath = normalizePath(relative(base, path));
       if (relativePath === "test/fixtures" || relativePath.startsWith("test/fixtures/")) continue;
+      if (ignored.has(relativePath)) continue;
       const info = await lstat(path);
       if (info.isSymbolicLink()) continue;
-      if (info.isDirectory()) await walk(path);
-      else output.push(relativePath);
+      if (!info.isDirectory()) output.push(relativePath);
+      else if (!(await isLinkedWorktree(path))) await walk(path);
     }
   }
   await walk(base);
   return output;
+}
+
+// Files and whole directories git ignores under `base`; empty outside a repository or without git.
+function gitIgnoredPaths(base) {
+  const result = spawnSync("git", ["ls-files", "--others", "--ignored", "--exclude-standard", "--directory", "-z"], {
+    cwd: base, env: safeEnvironment(base), encoding: "utf8", timeout: 5_000, maxBuffer: 64 * 1024 * 1024,
+  });
+  if (result.status !== 0) return new Set();
+  return new Set(result.stdout.split("\0").filter(Boolean).map((path) => path.replace(/\/$/, "")));
+}
+
+// Another checkout of a repository kept inside this one, such as .claude/worktrees/<name>: its files are not this
+// checkout's. A submodule also has a `.git` file, but it points into `modules/`.
+async function isLinkedWorktree(directory) {
+  const gitFile = await readFile(join(directory, ".git"), "utf8").catch(() => "");
+  return /^gitdir:.*[\\/]worktrees[\\/][^\\/]+\s*$/.test(gitFile);
 }
 
 export function detectStacks(paths) {
@@ -57,8 +80,8 @@ export function buildRequirements(stacks, entries = [], _commandAvailable = comm
     requirements.push(req("php", ["--version"], "PHP runtime for Composer scripts and CLI checks"));
     if (composerProject) requirements.push(req("composer", ["--version"], "PHP package manager for project-local tool installation"));
     requirements.push(unsafeReq("phpactor", ["--version"], "PHP LSP server", "automatic Composer package installation is disabled without pinned package versions", composerProject ? composerInstall(["phpactor/phpactor"]) : null));
-    requirements.push(unsafeReq("phpstan", ["--version"], "PHP static analysis verification", "automatic Composer package installation is disabled without pinned package versions", composerProject ? composerInstall(["phpstan/phpstan"]) : null));
-    requirements.push(unsafeReq("php-cs-fixer", ["--version"], "PHP formatting verification", "automatic Composer package installation is disabled without pinned package versions", composerProject ? composerInstall(["friendsofphp/php-cs-fixer"]) : null));
+    requirements.push(unsafeReq("phpstan", ["--version"], "PHP static analysis verification", "automatic Composer package installation is disabled without pinned package versions", composerProject ? composerInstall(["phpstan/phpstan"]) : null, ["psalm"]));
+    requirements.push(unsafeReq("php-cs-fixer", ["--version"], "PHP formatting verification", "automatic Composer package installation is disabled without pinned package versions", composerProject ? composerInstall(["friendsofphp/php-cs-fixer"]) : null, ["pint"]));
   }
   if (stacks.includes("java")) {
     addJvmRequirements(requirements);
@@ -142,11 +165,13 @@ export function req(command, args, reason, installCommand = null, options = {}) 
     installUnavailableReason: options.installUnavailableReason ?? null,
     suggestedInstall: options.suggestedInstall ?? null,
     localOnly: options.localOnly ?? false,
+    // Tools that do the same job: one of them being present is enough.
+    alternatives: options.alternatives ?? [],
   };
 }
 
-export function unsafeReq(command, args, reason, installUnavailableReason, suggestedInstall = null) {
-  return req(command, args, reason, null, { installUnavailableReason, suggestedInstall });
+export function unsafeReq(command, args, reason, installUnavailableReason, suggestedInstall = null, alternatives = []) {
+  return req(command, args, reason, null, { installUnavailableReason, suggestedInstall, alternatives });
 }
 
 export function packageManager(entries = []) {

@@ -129,6 +129,14 @@ export async function createReport({
       localChecker,
       platform,
     });
+    let satisfiedBy = null;
+    for (const alternative of check.ok ? [] : requirement.alternatives) {
+      const found = inspectCommand({ ...requirement, name: alternative, command: alternative }, { root: resolvedRoot, runner, timeoutMs, localChecker, platform });
+      if (!found.ok) continue;
+      check = found;
+      satisfiedBy = alternative;
+      break;
+    }
     let installed = false;
     let installDiagnostic = null;
     let installRefusal = null;
@@ -160,7 +168,9 @@ export async function createReport({
     results.push({
       name: requirement.name,
       reason: requirement.reason,
+      stacks: detected.filter((stack) => buildRequirements([stack], entries, commandOk, platform).some(({ name }) => name === requirement.name)),
       ok: check.ok,
+      satisfiedBy,
       availability: check.availability,
       source: check.source,
       candidate: check.candidate,
@@ -208,7 +218,7 @@ export function formatReport(report) {
   for (const result of report.results) {
     const prefix = result.ok ? result.availability === "discovered" ? "DISCOVERED" : "OK" : "MISSING";
     const installedText = result.installed ? " installed" : "";
-    lines.push(`${prefix}${installedText} ${result.name} - ${result.reason}`);
+    lines.push(`${prefix}${installedText} ${result.name} - ${result.reason}${result.satisfiedBy ? ` (${result.satisfiedBy} does this here)` : ""}`);
     if (result.check?.timedOut) lines.push(`  check timed out after ${result.check.durationMs}ms`);
     if (result.ok) continue;
     if (result.install.unavailableReason) lines.push(`  install unavailable: ${result.install.unavailableReason}`);
@@ -217,9 +227,15 @@ export function formatReport(report) {
       lines.push(`  suggested command (manual, unpinned; toolcheck never runs it): ${result.install.suggestedCommand}`);
     }
   }
-  const missing = report.results.filter((result) => !result.ok).length;
-  if (missing > 0) {
-    lines.push(`Missing tools: ${missing}. Ask the user once whether to install them, showing each command or unavailable reason above; record a blocker if declined or if no user can be asked.`);
+  const missing = report.results.filter((result) => !result.ok);
+  if (missing.length > 0) {
+    const byStack = new Map();
+    for (const result of missing) {
+      const stack = result.stacks.join("/");
+      byStack.set(stack, [...(byStack.get(stack) ?? []), result.name]);
+    }
+    const listed = [...byStack].map(([stack, names]) => `${stack}: ${names.join(", ")}`).join("; ");
+    lines.push(`Missing tools: ${missing.length} (${listed}). For each language whose files this work edits, ask the user once whether to install its tools, showing each command or unavailable reason above; record a blocker if declined or if no user can be asked. Do not ask about the other languages; name their missing tools in one line of the final report.`);
   }
   return lines;
 }
