@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [quiet-idle-capsule](quiet-idle-capsule.md): idle 캡슐 한 줄화, 기존 체계 존중, 발견한 이상 확인 규칙, `2.11.0` 릴리스
 - [capsule-delivery-experiment-2](capsule-delivery-experiment-2.md): idle 캡슐 전달 방식 2차 실험(큰 요청·긴 세션)과 최종 수정 방안, 릴리스 없음
 - [capsule-delivery-experiment](capsule-delivery-experiment.md): idle 캡슐 전달 방식(매 프롬프트 대 세션 시작 1회) 측정 실험, 릴리스 없음
 - [progress-roadmap-evidence](progress-roadmap-evidence.md): 진행 보고를 로드맵·끝난 task·증거·다음 task 블록으로, `goal verify --artifact`, `2.10.1` 릴리스
