@@ -16,6 +16,9 @@
 - DAG 터미널 패널(`hooks/dag-term.mjs`) 개선은 Claude 앱(데스크톱·모바일·VS Code)의 SVG 그래프 출력을 바꾸지 않는다. 이유: 사용자가 앱 그래프를 기준으로 삼고 있고 터미널만 투박하다고 판단했다(2026-12-11, `docs/plan/dag-terminal-compact.md`).
 - triage 완료 게이트는 차단하되 `--allow-triage-gap <reason>`으로 우회할 수 있게 한다(2.15.0). 이유: 권고만으로는 collabo 세션처럼 로드맵·route가 비어 있는 채 구현이 진행됐고, 우회 없이 막으면 계획 형식이 다른 저장소에서 작업이 멈춘다(사용자 결정, 2026-12-14, `docs/plan/state-sync-steer-triage-gates.md`).
 - 계획 task가 열린 채 구현이 시작됐으면 백그라운드 에이전트 대기 Stop을 한 번 차단한다(2.15.0). 이유: 대기 안내는 사용자 화면에만 보여 모델이 상태를 맞추지 않았고(51분 지연), 매번 막으면 완료 알림을 못 받고 헛돈다(사용자 결정, 2026-12-14, 같은 계획).
+- 동시에 active일 수 있는 task는 12개까지다(2.16.0, 이전 4개). 이유: 에이전트 6개를 동시에 부른 세션에서 2개의 활성화가 거부돼 DAG가 실제보다 적게 보였다. `writeScope` 겹침 금지는 그대로다(사용자 결정, 2026-12-17, `docs/plan/dag-live-agents.md`).
+- `ui-designer`의 `agy` 위임은 셸을 `ls`·`git ls-files`만 허용한다. 이유: 읽기·편집·생성은 전용 도구로 되고, `command(*)`를 열면 읽기 금지 파일과 저장소 밖 쓰기가 셸로 우회된다(사용자 결정, 2026-12-17, `docs/plan/ui-designer-agy-permissions.md`).
+- `agy`가 자체 서브에이전트를 띄우는 것은 막지 않고, 전역 `PreToolUse` hook(예: Orca)이 있든 없든 위임이 끝까지 동작해야 한다. 이유: 사용자 요구다. hook이 `ask`를 답하면 headless에서 거부되므로 같은 대화를 한 번 이어서 끝낸다(2026-12-17, 같은 계획).
 
 ## Policy
 

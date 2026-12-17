@@ -472,7 +472,7 @@ test("plan and work guidance document the task DAG and parallel delegation", asy
   assert.match(work, /goal ready --root "<repoRoot>"/);
   assert.match(work, /run `goal ready`.*parallel workers in the same worktree with disjoint `writeScope` and `--watch` inside it.*rerun `goal ready` after each completion/);
   const workDelegation = await read("skills/pota-work/delegation.md");
-  assert.match(workDelegation, /At most 4 tasks are active/);
+  assert.match(workDelegation, /At most 12 tasks are active/);
   assert.match(workDelegation, /without `writeScope` is active only alone/);
   assert.match(workDelegation, /same Git worktree/);
   assert.match(workDelegation, /`--watch` paths inside that task's `writeScope`/);

@@ -68,3 +68,64 @@ test("skills/pota-work/roles holds only the three role files", () => {
   assert.deepEqual(readdirSync(join(root, "skills/pota-work/roles")).sort(), ["explorer.md", "ui-designer.md", "worker.md"]);
   assert.ok(existsSync(join(root, "agents/explorer.md")) && existsSync(join(root, "agents/ui-designer.md")) && existsSync(join(root, "agents/worker.md")));
 });
+
+const roleText = read("skills/pota-work/roles/ui-designer.md");
+const agyCommand = roleText.match(/```sh\n(agy -p .*)\n```/)?.[1];
+
+test("the agy command limits the shell to listing files and never skips permissions", () => {
+  assert.ok(agyCommand, "the role has one agy command");
+  assert.doesNotMatch(agyCommand, /dangerously-skip-permissions/);
+  for (const flag of ["--mode accept-edits", "--disable-slash-commands", "--print-timeout 5m", "--output-format json"]) {
+    assert.ok(agyCommand.includes(flag), flag);
+  }
+  const settings = JSON.parse(agyCommand.match(/--settings '(.+)'$/)[1]);
+  assert.equal(settings.allowNonWorkspaceAccess, false);
+  assert.deepEqual(settings.permissions.allow, ["command(ls)", "command(git ls-files)"]);
+  // agy matches each whitespace-separated token of a `regex:` rule as ^(?:pattern)$ against the command prefix. A denied
+  // command is reported back to the model; a command no rule covers ends the whole headless run.
+  const denied = (command) => settings.permissions.deny.some((rule) => {
+    const patterns = rule.match(/^command\(regex:(.+)\)$/)[1].split(" ");
+    const tokens = command.split(" ");
+    return patterns.every((pattern, index) => tokens[index] !== undefined && new RegExp(`^(?:${pattern})$`).test(tokens[index]));
+  });
+  for (const command of ["cat .env", "npm run build", "git diff", "git add -A", "git -c core.pager=cat log", "grep x", "gh pr list", "/bin/ls", "lsof"]) {
+    assert.equal(denied(command), command !== "lsof", command);
+  }
+  for (const command of ["ls", "ls src", "git ls-files"]) assert.equal(denied(command), false, command);
+});
+
+test("ui-designer judges an agy run by its output and diff, not by exit code 0", () => {
+  const failure = roleText.split("\n").find((line) => line.startsWith("5. "));
+  for (const needle of ["Exit code 0", '"status": "SUCCESS"', "do not prove success", "`response` is empty", "`denied_actions`", "`auto-denied`", "`no output produced`", "`writeScope` has no new change"]) {
+    assert.ok(failure.includes(needle), needle);
+  }
+  assert.match(roleText, /Check the `writeScope` diff after every run, failed ones included: a failed run may already have edited files/);
+  assert.match(roleText, /Never revert changes that were there before or that belong to others/);
+  assert.match(roleText, /If Claude Code denies the `agy` call, do not retry it, reword it, or reach `agy` through another tool or script/);
+  assert.match(roleText, /Fallback: <Claude Code \| agy>: <original message>/);
+  assert.match(roleText, /--conversation <conversation_id>/);
+  assert.match(roleText, /sends the prompt and every file it reads to Google Gemini/);
+  assert.match(roleText, /contains only this command, starting with `agy -p`/);
+});
+
+test("both delegation files check agy once and pass the result on with the same bullet", () => {
+  const bullets = ["skills/pota-plan/delegation.md", "skills/pota-work/delegation.md"]
+    .map((path) => read(path).split("\n").find((line) => line.startsWith("- Check `agy` once per session")));
+  assert.ok(bullets[0]);
+  assert.equal(bullets[0], bullets[1]);
+  for (const needle of ["send the first `ui-designer` alone", "AGY: available", "AGY: unavailable (<who refused>: <reason>)", "explicitly approves", "Google Gemini"]) {
+    assert.ok(bullets[0].includes(needle), needle);
+  }
+});
+
+test("every README shows the same agy settings and says files go to Google Gemini", () => {
+  for (const locale of ["", ".ko", ".ja", ".zh", ".es", ".fr", ".de", ".pt"]) {
+    const text = read(`README${locale}.md`);
+    const section = text.slice(text.indexOf("### Gemini Delegation From Claude Code"));
+    const [auto, manual] = [...section.matchAll(/```json\n([\s\S]*?)\n```/g)].map((match) => JSON.parse(match[1]));
+    assert.equal(auto.autoMode.allow[0], "$defaults", locale);
+    assert.match(auto.autoMode.allow[1], /`agy -p`.*does not cover files holding credentials/, locale);
+    assert.deepEqual(manual, { permissions: { allow: ["Bash(agy -p *)"], deny: ["Bash(agy *--dangerously-skip-permissions*)"] } }, locale);
+    assert.match(section, /\*\*[^*]*Google Gemini[^*]*\*\*/, locale);
+  }
+});

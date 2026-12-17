@@ -21,6 +21,7 @@ import { layoutDag, panelWidth, textWidth, truncateText } from "../hooks/dag-lay
 import { cardLines, cellWidth, detailSections, formatElapsed, formatSummary, messages, pickLocale, runningRows, taskDetail, textRows } from "../hooks/dag-text.mjs";
 import { escapeXml, renderDagSvg } from "../hooks/dag-svg.mjs";
 import {
+  MAX_AGENTS,
   describeToolCall,
   extractTaskMentions,
   nextRefreshDelay,
@@ -516,9 +517,9 @@ test("18. extractTaskMentions and resolveAgentTasks", () => {
   assert.equal(reduceAgents(called, { type: "done", id: "s1", at: 10 })[0].status, "done");
   assert.equal(reduceAgents(called, { type: "sync", running: [] })[0].status, "done");
   let many = [];
-  for (let index = 0; index < 20; index += 1) many = reduceAgents(many, { type: "spawn", id: `s${index}`, name: null, description: "", model: null, parentId: null, mentions: [], at: index });
-  assert.equal(many.length, 16);
-  assert.equal(many.at(-1).id, "s19");
+  for (let index = 0; index < MAX_AGENTS + 4; index += 1) many = reduceAgents(many, { type: "spawn", id: `s${index}`, name: null, description: "", model: null, parentId: null, mentions: [], at: index });
+  assert.equal(many.length, MAX_AGENTS);
+  assert.equal(many.at(-1).id, `s${MAX_AGENTS + 3}`);
 });
 
 test("19. describeToolCall stays short and drops arguments", () => {

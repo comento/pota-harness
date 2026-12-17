@@ -38,6 +38,8 @@ export type DagTask = {
   evidence: string[]
   /** The goal ended and its history does not say which evidence this task had. */
   evidenceUnknown?: true
+  /** Drawn only, never recorded: its agent answered (`ended`) or broke off (`stopped`), and no completion is recorded. */
+  agentDone?: 'ended' | 'stopped'
   writeScope: string[] | null
   blocker: string | null
   createdAt: number
@@ -74,7 +76,7 @@ export type DagState = {
   root: string | null
   /** The root of the session's own project root at that fetch. */
   home: string | null
-  timeline: Record<string, { activeAt?: number; completedAt?: number }>
+  timeline: Record<string, { activeAt?: number; completedAt?: number; reopenedAt?: number }>
 }
 
 export type DagUi = {
@@ -93,12 +95,18 @@ export type DagUi = {
 export type DagAgent = {
   id: string
   name: string | null
+  /** The agent type it was spawned as; absent on an agent heard only through its calls. */
+  type?: string | null
   description: string
   model: string | null
   parentId: string | null
   mentions: string[]
   status: 'running' | 'done'
   activity: string
+  startedAt?: number
+  endedAt?: number
+  /** It ended without an answer: interrupted, refused, failed or killed. */
+  stopped?: true
   activityAt: number
   calls: number
 }
