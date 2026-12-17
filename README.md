@@ -208,7 +208,7 @@ Scripts, templates, agents, and model guidance stay in the host's plugin copy; n
 
 `pota <command>` below means `node "<pluginRoot>/scripts/pota.mjs" <command>`, with the path from the session-start `Pota CLI:` line (see [Running the Pota CLI](#running-the-pota-cli)).
 
-- `pota doctor [--json]`: read-only diagnostics of this plugin copy and `~/.pota`: version, `pluginRoot`, Node.js (18 or later), whether `POTA_HOME` is writable, whether the four version surfaces of this copy agree, required files, the 1.x install (`none`, `present <version>`, or `blocked <reason>`), the last removal report per host with kept paths and manual commands, and the non-failing `plugin-auto-update:` and `comment-checker:` state lines. It never compares the copies of other hosts. Exit 1 when a check fails, 2 for a usage error.
+- `pota doctor [--json]`: read-only diagnostics of this plugin copy and `~/.pota`: version, `pluginRoot`, Node.js (18 or later), whether `POTA_HOME` is writable, whether the four version surfaces of this copy agree, required files, the 1.x install (`none`, `present <version>`, or `blocked <reason>`), the last removal report per host with kept paths and manual commands, and the non-failing `agy-delegation:`, `plugin-auto-update:`, and `comment-checker:` state lines. It never compares the copies of other hosts. Exit 1 when a check fails, 2 for a usage error.
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: runs the 1.x install removal by hand. `status` shows what a run would do and the last reports; `run` needs `--host <host>` or `--all` (every host, including hosts that do not have the plugin yet), and `--dry-run` shows the plan without changing anything. Exit 1 when the removal is refused, 2 for a usage error.
 - `pota toolcheck`: detects repository stacks and checks required LSP and verification tools; installation runs only for an approved supported installer.
 - `pota cleanup --root <repo>`: reports legacy project-local `.pota` residue without changing it; `--yes` migrates/reconciles valid active state into the user-home store, removes only known Pota state/lock/tool residue, preserves unknown files, and prunes the directory only when empty. A `state.lock` is removed only when it holds a valid lock record whose owner process on this host is dead, and a quarantined `state.lock.stale.*` file only when its valid record's nonce matches its name; live-owner, foreign-host, and unparsable locks are preserved and listed with a reason in `preservedReasons`. `--help` and `--version` exit 0; usage errors exit 2 and runtime errors exit 1 with one `Pota cleanup error:` line.
@@ -306,8 +306,38 @@ Pota's reusable instructions are written in English for global use. User-visible
 ## Delegation
 
 - `explorer`: handles read-only codebase discovery, impact analysis, pattern searches, and read-only verification when available.
-- `ui-designer`: handles scoped frontend UI drafts, layouts, markup, CSS/styling, design tokens, and simple presentation components without changing business logic or API/state contracts (runs natively on Gemini in Antigravity; on Claude Code/Codex runs `agy` CLI preflight and falls back to the current host model when unavailable).
+- `ui-designer`: handles scoped frontend UI drafts, layouts, markup, CSS/styling, design tokens, and simple presentation components without changing business logic or API/state contracts (runs natively on Gemini in Antigravity; on Claude Code/Codex delegates to Gemini through the `agy` CLI and falls back to the current host model when `agy` cannot finish).
 - `worker`: handles actual implementation edits or verification tasks with clear file ownership.
 - Main session: orchestrates, verifies, and records evidence; it keeps only urgent non-implementation blocking work local when the next step depends immediately on the result, except that unavailable subagent tools make the main agent take over implementation directly.
 
 Every delegation prompt uses six sections: TASK, EXPECTED OUTCOME, REQUIRED TOOLS, MUST DO, MUST NOT DO, CONTEXT.
+
+### Gemini Delegation From Claude Code
+
+On Claude Code, `ui-designer` runs `agy -p` to have Gemini edit UI files. **The task prompt and the repository files `agy` reads are sent to Google Gemini.** Pota cannot grant this permission for you, and it never edits your settings without your explicit approval. Without a setting, auto mode may refuse the call (`[Unsanctioned Communication]`), and `ui-designer` then does the work on the host model and reports the refusal. `pota doctor` shows whether a setting is present (`agy-delegation:`).
+
+For auto mode, add this to `~/.claude/settings.json`. Claude Code ignores `autoMode` in project settings. Its classifier still checks each call:
+
+```json
+{
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+    ]
+  }
+}
+```
+
+For the other permission modes, allow the command itself. In auto mode this rule also works, but matching calls then skip the classifier:
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(agy -p *)"],
+    "deny": ["Bash(agy *--dangerously-skip-permissions*)"]
+  }
+}
+```
+
+To try a setting for one session, pass it with `claude --settings <file>`. `agy` itself runs with settings for that run only: it can read and edit files in the repository and list them with `ls` and `git ls-files`, other shell commands are denied, and your global `agy` settings stay unchanged.

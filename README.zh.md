@@ -191,7 +191,7 @@ root files 保持简短，细节移到 `docs/` 下，让 agents 只读取当前�
 
 下面的 `pota <command>` 指用 session start 的 `Pota CLI:` 行中的路径运行的 `node "<pluginRoot>/scripts/pota.mjs" <command>`(见 [Running the Pota CLI](#running-the-pota-cli))。
 
-- `pota doctor [--json]`: 对此 plugin 副本和 `~/.pota` 的只读诊断：版本、`pluginRoot`、Node.js(18 或更高)、`POTA_HOME` 是否可写、此副本的 4 个版本表面是否一致、必需文件、1.x 安装(`none`、`present <version>` 或 `blocked <reason>`)、每个 host 的最后一次删除报告(含保留路径和手动命令)，以及非失败的 `plugin-auto-update:` 和 `comment-checker:` 状态行。不与其他 host 的副本比较。检查失败时 exit 1，用法错误 exit 2。
+- `pota doctor [--json]`: 对此 plugin 副本和 `~/.pota` 的只读诊断：版本、`pluginRoot`、Node.js(18 或更高)、`POTA_HOME` 是否可写、此副本的 4 个版本表面是否一致、必需文件、1.x 安装(`none`、`present <version>` 或 `blocked <reason>`)、每个 host 的最后一次删除报告(含保留路径和手动命令)，以及非失败的 `agy-delegation:`、`plugin-auto-update:` 和 `comment-checker:` 状态行。不与其他 host 的副本比较。检查失败时 exit 1，用法错误 exit 2。
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 手动执行 1.x 安装的删除。`status` 显示运行时会做什么以及最后的报告；`run` 需要 `--host <host>` 或 `--all`(所有 host，包括尚未安装 plugin 的 host)，`--dry-run` 只显示计划而不做任何改变。删除被拒绝时 exit 1，用法错误 exit 2。
 - `pota toolcheck`: 检测 repository stacks 和 required tools；只执行已批准的 supported installer，否则返回 `installer-unavailable`。
 - `pota cleanup --root <repo>`: 默认只读报告 legacy project-local `.pota` residue。`--yes` 将 valid active state 迁移/协调到 user-home store，只删除 known state/lock/tool residue，保留 unknown files，并且仅在目录为空时清理目录。
@@ -285,8 +285,38 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
 ## Delegation
 
 - `explorer`: 可用时处理 read-only codebase discovery、impact analysis、pattern search 和 read-only verification。
-- `ui-designer`: 在不更改业务逻辑或 API/状态契约的前提下，处理前端 UI 草稿、布局、标记、CSS/样式、设计 token 和简单展示组件（在 Antigravity 上原生运行 Gemini；在 Claude Code/Codex 上先执行 `agy` CLI preflight，不可用时自动 fallback 到当前 host 模型）。
+- `ui-designer`: 在不更改业务逻辑或 API/状态契约的前提下，处理前端 UI 草稿、布局、标记、CSS/样式、设计 token 和简单展示组件（在 Antigravity 上原生运行 Gemini；在 Claude Code/Codex 上通过 `agy` CLI 委托给 Gemini，`agy` 无法完成时 fallback 到当前 host 模型）。
 - `worker`: 处理具有明确 file ownership 的 bounded implementation 或 verification task。
 - Main session: 当下一步立即依赖结果时，本地处理 urgent blocking work。
 
 每个 delegation prompt 都使用六个 sections: TASK、EXPECTED OUTCOME、REQUIRED TOOLS、MUST DO、MUST NOT DO、CONTEXT。
+
+### Gemini Delegation From Claude Code
+
+在 Claude Code 上，`ui-designer` 运行 `agy -p`，让 Gemini 编辑 UI 文件。**任务提示词和 `agy` 读取的仓库文件会发送到 Google Gemini。** Pota 无法替你授予此权限，未经你明确同意也不会修改设置文件。没有相应设置时，auto mode 可能拒绝该调用(`[Unsanctioned Communication]`)，此时 `ui-designer` 会用 host 模型完成工作并报告拒绝原因。`pota doctor` 的 `agy-delegation:` 行会显示是否已有设置。
+
+使用 auto mode 时，将以下内容加入 `~/.claude/settings.json`。Claude Code 会忽略项目设置中的 `autoMode`。classifier 仍会检查每次调用：
+
+```json
+{
+  "autoMode": {
+    "allow": [
+      "$defaults",
+      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+    ]
+  }
+}
+```
+
+使用其他权限模式时，直接允许该命令。此规则在 auto mode 下也有效，但匹配的调用会跳过 classifier 检查：
+
+```json
+{
+  "permissions": {
+    "allow": ["Bash(agy -p *)"],
+    "deny": ["Bash(agy *--dangerously-skip-permissions*)"]
+  }
+}
+```
+
+若只想在一个会话中试用，请用 `claude --settings <file>` 传入。`agy` 使用仅对本次运行生效的设置：它可以读取和编辑仓库内的文件，并用 `ls` 和 `git ls-files` 列出文件，其他 shell 命令会被拒绝，你的全局 `agy` 设置保持不变。

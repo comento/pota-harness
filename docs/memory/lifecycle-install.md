@@ -85,7 +85,7 @@ Paths: .claude-plugin, .codex-plugin, plugin.json, agents, scripts/pota-legacy-m
 
 ### `pota doctor` (`scripts/pota-doctor.mjs`)
 
-- 읽기 전용, 라벨 영문 고정, `--json` 지원. 검사: `node`(18 이상), `potaHome`(쓰기 가능), `version surfaces`(이 사본의 4개가 같음. 없는 표면은 나열만 하고 불일치·잘못된 값만 실패, `package.json`은 필수), `required files`(`scripts/pota.mjs`, `scripts/pota-state.mjs`, skill 5개의 `SKILL.md`, `templates/`), `legacy install`(`none`(+남은 1.x 디렉터리), `present <version> (hosts: …)`, `blocked <reason>`), `legacy migration`(호스트별 마지막 보고서, `kept:`·`manual:` 줄). 마지막 두 줄은 판정에 넣지 않는 `plugin-auto-update: …`(JSON `pluginAutoUpdate`)와 `comment-checker: …`다. `pluginAutoUpdateStatus`는 `test/doctor.test.mjs` `DOCTOR_SCRIPTS` 호환을 위해 `pota-plugin-auto-update.mjs`를 import하지 않고 `config.json`과 `plugin-update/state-<host>.json`을 직접 읽어 요약한다. 다른 호스트 사본의 버전은 보지 않는다. 출처: `test/doctor.test.mjs`.
+- 읽기 전용, 라벨 영문 고정, `--json` 지원. 검사: `node`(18 이상), `potaHome`(쓰기 가능), `version surfaces`(이 사본의 4개가 같음. 없는 표면은 나열만 하고 불일치·잘못된 값만 실패, `package.json`은 필수), `required files`(`scripts/pota.mjs`, `scripts/pota-state.mjs`, skill 5개의 `SKILL.md`, `templates/`), `legacy install`(`none`(+남은 1.x 디렉터리), `present <version> (hosts: …)`, `blocked <reason>`), `legacy migration`(호스트별 마지막 보고서, `kept:`·`manual:` 줄). 마지막 두 줄은 판정에 넣지 않는 `plugin-auto-update: …`(JSON `pluginAutoUpdate`)와 `comment-checker: …`다. 그 앞의 `agy-delegation: …`(JSON `agyDelegation`)도 판정에 넣지 않는다. PATH의 `agy`와 Claude Code 설정의 `permissions.allow`(사용자·프로젝트·로컬), `autoMode.allow`(사용자만)를 읽기만 한다. `pluginAutoUpdateStatus`는 `test/doctor.test.mjs` `DOCTOR_SCRIPTS` 호환을 위해 `pota-plugin-auto-update.mjs`를 import하지 않고 `config.json`과 `plugin-update/state-<host>.json`을 직접 읽어 요약한다. 다른 호스트 사본의 버전은 보지 않는다. 출처: `test/doctor.test.mjs`.
 
 ### comment-checker 바이너리
 
