@@ -79,7 +79,7 @@ DAG 패널이 goal 기록이 늦거나 거부돼도 실제로 일하는 에이�
 - Task ID: `live-overlay` — `node --test test/dag-live-agents.test.mjs test/claude-mod.test.mjs`, SVG golden과 `tsc` 타입 검사
 - Task ID: `dispatch-notice` — `node --test test/dispatch-sync.test.mjs test/triage-drift.test.mjs`, 실제 세션 dispatch
 - Task ID: `verify` — 실제 세션 데이터 렌더, 독립 리뷰 뒤 `npm run check`
-- Task ID: `agy-permissions` — 별도 세션의 결과와 diff 확인, 사용자 확인 뒤 이 브랜치에 합치고 `npm run check`·`claude plugin validate .`
+- Task ID: `agy-permissions` — 별도 세션의 결과와 diff 확인 뒤 이 브랜치에 합치고(사용자 승인 2026-12-17: 끝나면 합치고 릴리스까지 진행) `npm run check`·`claude plugin validate .`
 - Task ID: `deliver` — `endState`(`claude plugin list --json`의 pota 버전 2.16.0)
 
 ## Learnings
