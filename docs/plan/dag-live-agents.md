@@ -84,13 +84,20 @@ DAG 패널이 goal 기록이 늦거나 거부돼도 실제로 일하는 에이�
 
 ## Learnings
 
+- dispatch 이름이 task ID와 같아도 리뷰어일 수 있다. 종료를 작업 끝으로 읽으려면 기록된 담당자나 구현 역할이어야 한다(독립 리뷰 H1).
+- 활성화 시각은 dispatch보다 늦을 수 있어 종료 시각의 기준으로 쓸 수 없다(독립 리뷰 M1).
+
 ## Evidence
 
 - 실제 세션 f772cde3 데이터 렌더: 실행 중 4 → 6, 여섯 카드가 모두 자기 `@이름`.
 - 실제 Claude Code 2.1.327 터미널 패널: 실행 중 2 → `작업 끝 · 증거 대기` 2. 헤드리스 세션에서 dispatch 알림 전달 확인.
 - 독립 리뷰(opus, xhigh, claude-opus-5-5): 높음 2, 중간 6, 낮음 3. 동시 dispatch의 알림 중복 가능성과 이전 버전 호환은 문서에 적고, 나머지는 수정하고 회귀 테스트를 추가했다.
+- agy 권한 수정: `11bba97`을 합치고(`2d6f0ef`) 판정 문구에서 `denied_actions`가 `null`인 정상 실행을 실패로 읽지 않게 고쳤다. 합친 상태 `npm run check` 728개 통과.
+- 릴리스: comento/pota-harness#105(dev, `da24767`), comento/pota-harness#107(main, `05db167`), CI 8개씩 통과, 태그 `v2.16.0` → `05db167`, `claude plugin list` 2.16.0, `doctor` 정상.
+- 확인하지 못한 것: 데스크톱 앱 패널의 실제 클릭(터미널 패널과 SVG 렌더로 확인), Orca hook이 없는 환경의 `agy` 서브에이전트 실행.
+- Memory promotion: `docs/memory/hook-context.md`, `docs/memory/goal-state.md`, `MEMORY.md` Decisions
 
 ## Status
 
 - [x] Planned
-- [ ] Delivered
+- [x] Delivered
