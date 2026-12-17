@@ -12,7 +12,7 @@ import { goalCommandUsage } from "../scripts/pota-goal-cli.mjs";
 const rootCli = resolve("scripts", "pota.mjs");
 const toolcheckCli = resolve("scripts", "pota-toolcheck.mjs");
 const { version } = JSON.parse(await readFile("package.json", "utf8"));
-const commandList = "pota doctor|migrate|cleanup|init|memory|plan|work|review|toolcheck|goal|task|model";
+const commandList = "pota doctor|migrate|cleanup|init|memory|plan|work|review|toolcheck|goal|task|model|agy";
 const usage = `Usage: ${commandList}\n`;
 const toolcheckUsage = "Usage: pota toolcheck [--root PATH] [--json] [--install --yes]\n";
 
