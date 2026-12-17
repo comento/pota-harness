@@ -184,3 +184,35 @@ test("a legacy npm install is reported as present, blocked, or kept after migrat
     assert.deepEqual(JSON.parse(invalid.stdout).legacyInstall, { status: "blocked", reason: "manifest-invalid", version: null, leftoverDirectories: [] });
   });
 });
+
+test("doctor reports whether Claude Code is set up for agy delegation without affecting ok", async () => {
+  await withPlugin(async ({ temp, env, root }) => {
+    const bin = join(temp, "bin");
+    const project = join(temp, "project");
+    await mkdir(bin);
+    await mkdir(join(project, ".claude"), { recursive: true });
+    await mkdir(env.CLAUDE_CONFIG_DIR, { recursive: true });
+    const run = async () => {
+      const result = await runDoctor({ env: { ...env, PATH: bin, CLAUDE_PROJECT_DIR: project }, pluginRoot: root, cwd: project });
+      assert.equal(result.ok, true);
+      assert.equal(line(formatDoctor(result), "agy-delegation:"), `agy-delegation: ${result.agyDelegation}`);
+      return result.agyDelegation;
+    };
+    assert.equal(await run(), "agy not found on PATH (ui-designer uses the host model)");
+
+    await writeFile(join(bin, process.platform === "win32" ? "agy.cmd" : "agy"), "", { mode: 0o755 });
+    assert.match(await run(), /^agy found; no Claude Code setting for it.*Google Gemini\)$/);
+
+    // Claude Code ignores autoMode in project settings, so it does not count there.
+    const write = (directory, settings) => writeFile(join(directory, "settings.json"), JSON.stringify(settings));
+    const autoMode = { allow: ["$defaults", "Delegating UI edits with `agy -p` is approved."] };
+    await write(join(project, ".claude"), { autoMode });
+    assert.match(await run(), /no Claude Code setting/);
+    await write(join(project, ".claude"), { permissions: { allow: ["Bash(agy -p *)"] } });
+    assert.equal(await run(), "agy found; Claude Code settings: permissions.allow");
+    await write(env.CLAUDE_CONFIG_DIR, { autoMode });
+    assert.equal(await run(), "agy found; Claude Code settings: permissions.allow, autoMode.allow");
+    await write(env.CLAUDE_CONFIG_DIR, { permissions: { allow: "agy" }, autoMode: { allow: "agy" } });
+    assert.equal(await run(), "agy found; Claude Code settings: permissions.allow");
+  });
+});

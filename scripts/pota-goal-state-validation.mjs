@@ -2,7 +2,7 @@ import { normalizeVerificationArgv } from "./pota-goal-evidence.mjs";
 import { STRONGEST_MODEL_BY_HOST } from "./pota-model-tier.mjs";
 
 export const GOAL_STATE_VERSION = 3;
-export const MAX_ACTIVE_TASKS = 4;
+export const MAX_ACTIVE_TASKS = 12;
 export const GOAL_STATUSES = new Set(["active", "paused", "blocked", "cancelled", "completed"]);
 export const TASK_STATUSES = new Set(["pending", "active", "blocked", "completed"]);
 export const PLAN_ID_MAX_LENGTH = 128;

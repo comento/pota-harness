@@ -119,11 +119,12 @@ test("cycles, unknown ids, self references, duplicates, overlapping scopes, and 
       { id: "e", title: "e", dependsOn: [], writeScope: ["e"] },
       { id: "f", title: "f", dependsOn: [], writeScope: ["f"] },
       { id: "g", title: "g", dependsOn: [], writeScope: ["g"] },
+      ...Array.from({ length: 8 }, (_, index) => ({ id: `n${index}`, title: `n${index}`, dependsOn: [], writeScope: [`n${index}`] })),
     ]);
     await assert.rejects(setTaskStatus({ root, taskId: "b", status: "active" }), /writeScope overlaps active task a/);
     await assert.rejects(setTaskStatus({ root, taskId: "c", status: "active" }), /without writeScope/);
-    for (const id of ["d", "e", "f"]) await setTaskStatus({ root, taskId: id, status: "active" });
-    await assert.rejects(setTaskStatus({ root, taskId: "g", status: "active" }), /at most 4 active tasks/);
+    for (const id of ["d", "e", "f", ...Array.from({ length: 8 }, (_, index) => `n${index}`)]) await setTaskStatus({ root, taskId: id, status: "active" });
+    await assert.rejects(setTaskStatus({ root, taskId: "g", status: "active" }), /at most 12 active tasks/);
 
     await assert.rejects(
       replanGoal({ root, tasks: [{ id: "x", title: "x", dependsOn: ["y"] }, { id: "y", title: "y", dependsOn: ["x"] }] }),

@@ -21,6 +21,8 @@ export type Messages = {
   views: Record<ViewId, string>;
   refresh: string;
   state: Record<TaskState, string>;
+  agentEnded: string;
+  agentDone: Record<"evidence" | "completion" | "stopped", string>;
   deps: (count: number) => string;
   after: string;
   evidence: string;
@@ -90,9 +92,11 @@ export declare function formatElapsed(ms: number, locale: Locale): string;
 export declare function formatSummary(summary: DagSummary, ctx: TextContext): string;
 export declare function waveHeader(wave: DagWave, locale: Locale, shown?: number): string;
 export declare function roleLine(task: DagTask, separator: string): string;
+export declare function stateLabel(task: DagTask, state: TaskState, locale: Locale): string;
 export declare function cardLines(node: DagNode, ctx: TextContext): { title: string; status: string; meta: string; progress: string; tooltip: string };
 export type DetailSections = {
   running: { id: string; title: string; agentId: string | null; who: string; activity: string; calls: number; elapsed: string; evidence: { kind: string; done: boolean }[] }[];
+  awaiting: { id: string; title: string; who: string; state: string }[];
   blocked: { id: string; title: string; reason: string }[];
   next: { id: string; title: string; waits: string[] }[];
   more: number;

@@ -1,11 +1,11 @@
 #!/usr/bin/env node
-import { accessSync, constants as fsConstants, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { accessSync, constants as fsConstants, lstatSync, readFileSync, readdirSync, realpathSync, statSync } from "node:fs";
+import { delimiter, dirname, join } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import { inspectLegacyManifest, legacyDirectories, readMigrationReports } from "./pota-legacy-migration.mjs";
 import { findCommentCheckHook } from "./pota-comment-hook-detect.mjs";
 import { readModelFallback } from "./pota-model-fallback.mjs";
-import { potaHome, resolvePluginRoot } from "./pota-paths.mjs";
+import { discoverRepositoryRoot, potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 
 // Read-only diagnostics of this plugin copy and the shared POTA_HOME. Versions of other hosts' copies are never
 // compared: each host installs and updates its own copy.
@@ -89,6 +89,7 @@ export async function runDoctor({ env = process.env, pluginRoot = resolvePluginR
     migration: reports,
     pluginAutoUpdate: pluginAutoUpdateStatus(env, home),
     commentChecker: commentCheckerStatus(env, home, cwd),
+    agyDelegation: agyDelegationStatus(env, cwd),
     modelFallback: modelFallbackStatus(home),
   };
 }
@@ -105,6 +106,7 @@ export function formatDoctor(result) {
       for (const command of Array.isArray(report.manual) ? report.manual : []) lines.push(`    manual: ${command}`);
     }
   }
+  lines.push(`agy-delegation: ${result.agyDelegation}`);
   lines.push(`model-fallback: ${result.modelFallback}`);
   lines.push(`plugin-auto-update: ${result.pluginAutoUpdate}`);
   lines.push(`comment-checker: ${result.commentChecker}`);
@@ -191,6 +193,42 @@ function commentCheckerStatus(env, home, cwd) {
   return typeof lastError === "string" && lastError.length > 0
     ? `not downloaded (last attempt failed: ${lastError})`
     : "not downloaded yet (fetched in the background at the first checked edit)";
+}
+
+// Whether `ui-designer` can hand work to Gemini through `agy` from Claude Code. Only reads files: it cannot tell whether
+// `agy` is signed in or whether Claude Code will accept a call. Claude Code reads `autoMode` from the user settings
+// only, and permission rules from the project settings too.
+export function agyDelegationStatus(env = process.env, cwd = process.cwd()) {
+  const names = process.platform === "win32" ? ["agy.exe", "agy.cmd"] : ["agy"];
+  const found = String(env.PATH ?? env.Path ?? "").split(delimiter).filter(Boolean)
+    .some((directory) => names.some((name) => isExecutableFile(join(directory, name))));
+  if (!found) return "agy not found on PATH (ui-designer uses the host model)";
+  const home = env.HOME || env.USERPROFILE;
+  const claudeDir = env.CLAUDE_CONFIG_DIR || (home ? join(home, ".claude") : null);
+  const project = join(env.CLAUDE_PROJECT_DIR || discoverRepositoryRoot(cwd) || cwd, ".claude");
+  const user = claudeDir ? readJson(join(claudeDir, "settings.json")).value : null;
+  const rules = [user, ...["settings.json", "settings.local.json"].map((name) => readJson(join(project, name)).value)]
+    .flatMap((settings) => stringList(settings?.permissions?.allow));
+  const configured = [
+    ...(rules.some((rule) => /^Bash\(agy\b/.test(rule)) ? ["permissions.allow"] : []),
+    ...(stringList(user?.autoMode?.allow).some((rule) => /\bagy\b/.test(rule)) ? ["autoMode.allow"] : []),
+  ];
+  return configured.length > 0
+    ? `agy found; Claude Code settings: ${configured.join(", ")}`
+    : "agy found; no Claude Code setting for it, so Claude Code may ask or refuse (README: Delegation; sends prompts and repository files to Google Gemini)";
+}
+
+function stringList(value) {
+  return Array.isArray(value) ? value.filter((entry) => typeof entry === "string") : [];
+}
+
+function isExecutableFile(path) {
+  try {
+    accessSync(path, fsConstants.X_OK);
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 function writableDirectory(path) {

@@ -4,7 +4,7 @@
 import { atom, read, update } from "claude-code";
 import type { EngineInterface, Register } from "claude-code";
 
-import type { DagAgent, DagContext, DagState, DagTask, DagUi, GitDiffSummary, PlanOverview } from "../types";
+import type { DagAgent, DagContext, DagSnapshot, DagState, DagTask, DagUi, GitDiffSummary, PlanOverview } from "../types";
 import {
   VIEWS,
   buildDagModel,
@@ -20,7 +20,7 @@ import {
   taskState,
 } from "./dag-model.mjs";
 import { panelWidth } from "./dag-layout.mjs";
-import { detailSections, formatElapsed, formatSummary, messages, pickLocale, runningTaskRows, taskDetail } from "./dag-text.mjs";
+import { detailSections, formatElapsed, formatSummary, messages, pickLocale, runningTaskRows, stateLabel, taskDetail } from "./dag-text.mjs";
 import { renderDagSvg } from "./dag-svg.mjs";
 import { termGraph } from "./dag-term.mjs";
 import {
@@ -33,6 +33,7 @@ import {
   joinPath,
   nextRefreshDelay,
   observeGoalCommand,
+  overlayAgents,
   parsePotaGoalCommand,
   pickRoot,
   rebaseDagState,
@@ -54,9 +55,9 @@ type Reason = "goal" | "command" | "turn" | "poll" | "open";
 type Timer = { cancel: () => void };
 type Tone = "plain" | "dim" | "ok" | "run" | "ready" | "bad";
 type PendingAgentEvent =
-  | { type: "spawn"; id: string; name: string | null; description: string; model: string | null; parentId: string | null; text: string }
+  | { type: "spawn"; id: string; name: string | null; agentType: string | null; description: string; model: string | null; parentId: string | null; text: string }
   | { type: "call"; id: string; activity: string }
-  | { type: "done"; id: string };
+  | { type: "done"; id: string; stopped: boolean };
 
 const PANE = "pota-dag";
 const TITLE = "Pota DAG";
@@ -71,6 +72,8 @@ const PLAN_TAIL_BYTES = 24_576;
 const DIFF_LIST_LIMIT = 60;
 const RUNTIME_MISSING = "runtime-missing";
 const ENDED_AGENT = new Set(["completed", "failed", "killed"]);
+const STOPPED_AGENT = new Set(["failed", "killed"]);
+const WAITING_AGENT = new Set(["waiting"]);
 const TABS = ["dag", "diff", "plan", "stats"] as const;
 const VIEW_ALIASES: Record<string, View> = {
   previous: "previous", current: "current", next: "next", all: "all",
@@ -122,6 +125,11 @@ const minuteOf = (ms: number): number => Math.floor(ms / 60_000) * 60_000;
 const firstLine = (text: string): string => (text.split(/\r?\n/).find(line => line.trim().length > 0) ?? "").trim().slice(0, 200);
 const clipCommand = (text: string, max = 80): string => (text.length <= max ? text : `${text.slice(0, max - 1)}…`);
 const ignore = (): undefined => undefined;
+/** What the pane draws: the goal's records with its agents' real state on them, until the goal ended. */
+const drawn = (state: DagState, snapshot: DagSnapshot, agents: readonly DagAgent[]): ReturnType<typeof overlayAgents> =>
+  state.ended === null
+    ? overlayAgents(snapshot, agents, state.timeline)
+    : { snapshot, agentTask: resolveAgentTasks(agents, snapshot.tasks, snapshot.createdAt), signature: "" };
 
 async function localeOf($: Engine): Promise<Locale> {
   if (locale !== null) return locale;
@@ -487,12 +495,17 @@ async function runRefresh($: Engine): Promise<void> {
   }
 }
 
-/** Marks agents the engine lists as ended, for ends this module did not hear (a reload in between). */
+/** Marks agents the engine lists as ended, for ends this module did not hear (a reload in between), and as still at work those that only wait. */
 async function syncAgents($: Engine): Promise<void> {
   try {
-    const ended = new Set((await $.agent.list()).filter(agent => ENDED_AGENT.has(agent.status)).map(agent => agent.id));
-    if (ended.size === 0) return;
-    await update($, dagAgents, list => reduceAgents(list, { type: "sync", running: list.map(agent => agent.id).filter(id => !ended.has(id)) }));
+    const listed = await $.agent.list();
+    const idsOf = (statuses: ReadonlySet<string>) => listed.filter(agent => statuses.has(agent.status)).map(agent => agent.id);
+    const ended = new Set(idsOf(ENDED_AGENT));
+    const waiting = idsOf(WAITING_AGENT);
+    if (ended.size === 0 && waiting.length === 0) return;
+    await update($, dagAgents, list => reduceAgents(list, {
+      type: "sync", running: list.map(agent => agent.id).filter(id => !ended.has(id)), waiting, stopped: idsOf(STOPPED_AGENT),
+    }));
   } catch {
     // The list is a refinement; turn.complete already marks ends.
   }
@@ -694,7 +707,7 @@ export const register: Register = on => {
     const state = await read($, dag);
     const summary = state.snapshot === null
       ? words.noGoal
-      : formatSummary(summarize(state.snapshot), { locale: lang, minute: minuteOf(now), timeline: state.timeline, snapshot: state.snapshot });
+      : formatSummary(summarize(drawn(state, state.snapshot, await read($, dagAgents)).snapshot), { locale: lang, minute: minuteOf(now), timeline: state.timeline, snapshot: state.snapshot });
     return { text: `${words.notPlaced}${opened.reason}\n${summary}` };
   });
 
@@ -757,6 +770,7 @@ export const register: Register = on => {
           type: "spawn",
           id: ran.agentId,
           name: e.name ?? null,
+          agentType: e.subagentType ?? null,
           description: e.description,
           model: ran.model,
           parentId: e.parentAgentId ?? null,
@@ -774,7 +788,7 @@ export const register: Register = on => {
     const ran = await next(e);
     try {
       if (e.agentId !== undefined) {
-        pendingAgentEvents.push({ type: "done", id: e.agentId });
+        pendingAgentEvents.push({ type: "done", id: e.agentId, stopped: e.reason !== "answer" });
         scheduleFlush($);
       }
       if ((await paneOf($)) !== undefined) void requestRefresh($, "turn").catch(ignore);
@@ -809,8 +823,9 @@ export const register: Register = on => {
     const words = messages(lang);
     const snapshot = state.snapshot;
     const minute = state.ended?.endedAt ?? ui.minute;
-    const ctx = { locale: lang, minute, timeline: state.timeline, snapshot };
-    const summary = snapshot === null ? null : summarize(snapshot);
+    const live = snapshot === null ? null : drawn(state, snapshot, agents);
+    const ctx = { locale: lang, minute, timeline: state.timeline, snapshot: live?.snapshot ?? null };
+    const summary = live === null ? null : summarize(live.snapshot);
     const summaryText = summary === null ? null : formatSummary(summary, ctx);
     const failure = state.error !== null && state.error !== RUNTIME_MISSING ? `${words.refreshFailed}${state.error}` : null;
     // The transcript on screen beside the pane: an agent's while one is opened, absent for the main one.
@@ -858,7 +873,7 @@ export const register: Register = on => {
       );
     };
 
-    if (snapshot === null) {
+    if (snapshot === null || live === null) {
       const line = state.error === RUNTIME_MISSING ? words.noRuntime : state.fetchedAt === 0 && failure === null ? words.loading : words.noGoal;
       return (
         <Box flexDirection="column" gap={1}>
@@ -881,8 +896,10 @@ export const register: Register = on => {
     const columns = e.props.bodyColumns;
     const taskById = new Map(snapshot.tasks.map(item => [item.id, item]));
     const { waveOf } = computeWaves(snapshot.tasks);
-    const agentTask = resolveAgentTasks(agents, snapshot.tasks);
-    const all = detailSections(snapshot, agentTask, agents, ctx);
+    const { agentTask } = live;
+    // Drawn tasks carry their agents' real state; `taskById` keeps the recorded one, which the controls act on.
+    const shownById = new Map(live.snapshot.tasks.map(item => [item.id, item]));
+    const all = detailSections(live.snapshot, agentTask, agents, ctx);
     const goalState = state.ended !== null
       ? words.ended[state.ended.status]
       : snapshot.status !== "active" ? words.goalStatus[snapshot.status] : null;
@@ -893,13 +910,19 @@ export const register: Register = on => {
       ? undefined
       : taskById.get(ui.selectedTaskId);
 
+    const agentOf = (shown: DagTask): string => {
+      const linked = agents.find(agent => agentTask[agent.id] === shown.id);
+      if (shown !== taskById.get(shown.id) || linked === undefined) {
+        return shown.assignedAgentId ? `@${shown.assignedAgentId}` : shown.status === "active" ? "main" : words.none;
+      }
+      return linked.id === MAIN_AGENT_ID ? "main" : `@${linked.name ?? shown.assignedAgentId ?? linked.id.slice(0, 8)}`;
+    };
+
     const renderInspector = (task: DagTask) => {
-      const st = taskState(task, taskById);
+      const shown = shownById.get(task.id) ?? task;
+      const st = taskState(shown, shownById);
       const waveNum = (waveOf[task.id] ?? 0) + 1;
-      const linkedAgent = agents.find(item => agentTask[item.id] === task.id);
-      const agentLabel = linkedAgent
-        ? linkedAgent.id === MAIN_AGENT_ID ? "main" : `@${linkedAgent.name ?? task.assignedAgentId ?? linkedAgent.id.slice(0, 8)}`
-        : task.assignedAgentId ? `@${task.assignedAgentId}` : task.status === "active" ? "main" : words.none;
+      const agentLabel = agentOf(shown);
       const details = taskDetail(task, lang);
       const receipts = task.receipts ?? [];
       const canToggleGate = state.ended === null && (task.status === "pending" || task.status === "blocked");
@@ -917,7 +940,7 @@ export const register: Register = on => {
             <Button key="inspector-close" label="✕" plain onPress={() => void toggleInspect($, task.id).catch(ignore)} />
           </Box>
           <Text size="footnote" {...toneProps(st === "completed" ? "ok" : st === "active" ? "run" : st === "blocked" ? "bad" : st === "ready" ? "ready" : "dim")}>
-            {`${words.state[st]} · Wave ${waveNum} · ${words.agent}: ${agentLabel}`}
+            {`${stateLabel(shown, st, lang)} · Wave ${waveNum} · ${words.agent}: ${agentLabel}`}
           </Text>
           <Box flexDirection="column">
             {details.map(line => <Text size="footnote" dimColor wrap="wrap">{line}</Text>)}
@@ -1000,12 +1023,12 @@ export const register: Register = on => {
     };
 
     const renderDagTab = () => {
-      const model = buildDagModel(snapshot, ui.view);
+      const model = buildDagModel(live.snapshot, ui.view);
       let graph;
       if (drawsSvg && "Svg" in elements && model.nodes.length > 0) {
         const { Svg } = elements;
         const width = panelWidth(columns);
-        const key = `${state.seq}|${ui.view}|${width}|${minute}|${ui.epoch}|${lang}`;
+        const key = `${state.seq}|${ui.view}|${width}|${minute}|${ui.epoch}|${lang}|${live.signature}`;
         if (svgMemo === null || svgMemo.key !== key) svgMemo = { key, value: renderDagSvg(model, { width, epoch: ui.epoch, ctx }) };
         graph = <Svg source={svgMemo.value.source} alt={svgMemo.value.alt} />;
       } else {
@@ -1029,10 +1052,11 @@ export const register: Register = on => {
 
       const shownIds = new Set<string>([
         ...all.running.map(t => t.id),
+        ...all.awaiting.map(t => t.id),
         ...all.blocked.map(t => t.id),
         ...all.next.map(t => t.id),
       ]);
-      const otherTasks = snapshot.tasks.filter(item => !shownIds.has(item.id));
+      const otherTasks = live.snapshot.tasks.filter(item => !shownIds.has(item.id));
       const completedTasks = otherTasks.filter(item => item.status === "completed");
       const waitingTasks = otherTasks.filter(item => item.status !== "completed");
 
@@ -1104,6 +1128,23 @@ export const register: Register = on => {
                       ))}
                     </Box>
                   )}
+                </Box>
+              ))}
+            </Box>
+          )}
+          {all.awaiting.length > 0 && (
+            <Box flexDirection="column" borderStyle="round" borderColor="warning" paddingX={1}>
+              <Text size="caption" weight="semibold" color="warning">{words.agentEnded}</Text>
+              {all.awaiting.map(task => (
+                <Box key={`awaiting-${task.id}`} flexDirection="row" columnGap={1} flexWrap="wrap">
+                  <Button
+                    key={`task-${task.id}`}
+                    label={task.title}
+                    {...(ui.selectedTaskId === task.id ? { variant: "primary" as const } : {})}
+                    onPress={() => void toggleInspect($, task.id).catch(ignore)}
+                  />
+                  {inspectButton(task.id)}
+                  <Text size="footnote" dimColor>{`${task.who} · ${task.state}`}</Text>
                 </Box>
               ))}
             </Box>
@@ -1232,7 +1273,7 @@ export const register: Register = on => {
     };
 
     const renderStatsTab = () => {
-      const model = buildDagModel(snapshot, "all");
+      const model = buildDagModel(live.snapshot, "all");
       const openWaves = model.waves.filter(wave => wave.completed < wave.total);
       const bottleneck = openWaves.length > 0
         ? openWaves.reduce((best, wave) => (wave.blocked > best.blocked ? wave : best), openWaves[0]!)
@@ -1257,12 +1298,10 @@ export const register: Register = on => {
             </Box>
           )}
           <Box flexDirection="column" rowGap={1}>
-            {snapshot.tasks.map(item => {
-              const st = taskState(item, taskById);
+            {live.snapshot.tasks.map(item => {
+              const st = taskState(item, shownById);
               const matchedAgent = agents.find(agent => agentTask[agent.id] === item.id);
-              const agentName = matchedAgent
-                ? matchedAgent.id === MAIN_AGENT_ID ? "main" : `@${matchedAgent.name ?? item.assignedAgentId ?? matchedAgent.id.slice(0, 8)}`
-                : item.assignedAgentId ? `@${item.assignedAgentId}` : item.status === "active" ? "main" : words.none;
+              const agentName = agentOf(item);
               const models = [item.model, item.effectiveModel, item.resolvedModel]
                 .filter((val, idx, arr): val is string => typeof val === "string" && val.length > 0 && arr.indexOf(val) === idx);
               const modelLabel = models.length > 0 ? models.join(" → ") : words.none;
@@ -1283,7 +1322,7 @@ export const register: Register = on => {
                   <Box flexDirection="row" justifyContent="space-between" columnGap={1}>
                     <Text bold wrap="truncate-end">{`${item.id} · ${item.title}`}</Text>
                     <Text size="footnote" {...toneProps(st === "completed" ? "ok" : st === "active" ? "run" : st === "blocked" ? "bad" : st === "ready" ? "ready" : "dim")}>
-                      {`${words.state[st]} · W${(waveOf[item.id] ?? 0) + 1}`}
+                      {`${stateLabel(item, st, lang)} · W${(waveOf[item.id] ?? 0) + 1}`}
                     </Text>
                   </Box>
                   <Text size="footnote" dimColor wrap="wrap">

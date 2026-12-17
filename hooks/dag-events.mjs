@@ -5,7 +5,7 @@
 import { planKey } from "./dag-model.mjs";
 
 export const MAIN_AGENT_ID = "main";
-export const MAX_AGENTS = 16;
+export const MAX_AGENTS = 32;
 export const MUTATING_SUBS = new Set(["start", "replan", "task", "claim", "assign", "receipt", "verify", "finish", "pause", "resume", "block", "cancel", "complete", "gate", "retry"]);
 const PLANNING_SUBS = new Set(["start", "replan"]);
 const GOAL_COMMAND = /(?:^|[\s"'/\\;&|(])pota(?:\.mjs)?["']?\s+goal\s+([a-z]+)\b/g;
@@ -318,10 +318,10 @@ export function extractTaskMentions(text, taskIds) {
 }
 
 /**
- * @typedef {{ type: "spawn", id: string, name: string | null, description: string, model: string | null, parentId: string | null, mentions: string[], at: number }
+ * @typedef {{ type: "spawn", id: string, name: string | null, agentType?: string | null, description: string, model: string | null, parentId: string | null, mentions: string[], at: number }
  *   | { type: "call", id: string, activity: string, at: number }
- *   | { type: "done", id: string, at?: number }
- *   | { type: "sync", running: string[] }} AgentEvent
+ *   | { type: "done", id: string, at?: number, stopped?: boolean }
+ *   | { type: "sync", running: string[], waiting?: string[], stopped?: string[] }} AgentEvent
  */
 
 /**
@@ -335,24 +335,33 @@ export function reduceAgents(prev, event) {
     id, name: id === MAIN_AGENT_ID ? MAIN_AGENT_ID : null, description: "", model: null, parentId: null,
     mentions: [], status: "running", activity: "", activityAt: at, calls: 0,
   });
+  const alive = ({ endedAt: _endedAt, stopped: _stopped, ...agent }) => ({ ...agent, status: "running" });
+  const ended = (agent, at, stopped) => ({ ...alive(agent), status: "done", endedAt: at ?? agent.activityAt, ...(stopped ? { stopped: true } : {}) });
   if (event.type === "spawn") {
+    // A resumed agent keeps its id; its second start may not repeat what it was called.
+    const known = list.find((agent) => agent.id === event.id);
     list = list.filter((agent) => agent.id !== event.id);
     list.push({
-      id: event.id, name: event.name, description: event.description, model: event.model, parentId: event.parentId,
-      mentions: [...event.mentions], status: "running", activity: "", activityAt: event.at, calls: 0,
+      id: event.id, name: event.name ?? known?.name ?? null, type: event.agentType ?? known?.type ?? null, description: event.description || (known?.description ?? ""), model: event.model, parentId: event.parentId,
+      mentions: [...event.mentions], status: "running", activity: "", startedAt: event.at, activityAt: event.at, calls: 0,
     });
   } else if (event.type === "call") {
     if (!list.some((agent) => agent.id === event.id)) list.push(fresh(event.id, event.at));
     list = list.map((agent) => (agent.id === event.id
-      ? { ...agent, status: "running", activity: event.activity, activityAt: event.at, calls: agent.calls + 1 }
+      ? { ...alive(agent), activity: event.activity, activityAt: event.at, calls: agent.calls + 1 }
       : agent));
   } else if (event.type === "done") {
-    list = list.map((agent) => (agent.id === event.id ? { ...agent, status: "done" } : agent));
+    list = list.map((agent) => (agent.id === event.id ? ended(agent, event.at, event.stopped) : agent));
   } else if (event.type === "sync") {
     const running = new Set(event.running);
-    list = list.map((agent) => (agent.id !== MAIN_AGENT_ID && agent.status === "running" && !running.has(agent.id)
-      ? { ...agent, status: "done" }
-      : agent));
+    const waiting = new Set(event.waiting ?? []);
+    const stopped = new Set(event.stopped ?? []);
+    list = list.map((agent) => {
+      if (agent.id === MAIN_AGENT_ID) return agent;
+      // A turn also ends when the agent waits on background work of its own: that is not the end of its task.
+      if (waiting.has(agent.id)) return agent.status === "done" ? alive(agent) : agent;
+      return agent.status === "running" && !running.has(agent.id) ? ended(agent, undefined, stopped.has(agent.id)) : agent;
+    });
   }
   while (list.length > MAX_AGENTS) {
     const index = list.findIndex((agent) => agent.status === "done");
@@ -361,18 +370,47 @@ export function reduceAgents(prev, event) {
   return list;
 }
 
+const READ_ONLY_AGENT = /(^|:)(explorer|explore|plan|claude-code-guide|web-fetch)$/i;
+const IMPLEMENTER_AGENT = /(^|:)(worker|ui-designer)$/i;
+const readsOnly = (agent) => READ_ONLY_AGENT.test(agent.type ?? "");
+const implementer = (agent) => IMPLEMENTER_AGENT.test(agent.type ?? "");
+const endOf = (agent) => agent.endedAt ?? agent.activityAt;
+
 /**
- * Which task each agent works on. Rules, in order: the task's assignedAgentId names the agent; the
- * agent's parent is matched; the agent's prompt named one task (or one active task among several);
- * one unmatched assigned active task and one unmatched running root agent pair up. Else unmatched.
- * The main loop is matched to the one active task nobody is assigned to.
+ * The task a dispatch names itself after: its name is the id, or its description is the title or starts with the
+ * id. `sure` is false for a description of an agent that may as well review or look something up.
+ * @param {{ name: string | null, type?: string | null, description: string }} agent
+ * @param {{ id: string, title: string }[]} tasks
+ * @returns {{ taskId: string, sure: boolean } | undefined}
+ */
+export function dispatchedTask(agent, tasks) {
+  const named = tasks.find((item) => item.id === agent.name);
+  if (named) return { taskId: named.id, sure: true };
+  if (readsOnly(agent)) return undefined;
+  const description = agent.description.trim();
+  const described = tasks.filter((item) => description === item.title || new RegExp(`^${escapeRegExp(item.id)}(?![\\w.-])`).test(description))
+    .sort((a, b) => b.id.length - a.id.length)[0];
+  return described && { taskId: described.id, sure: implementer(agent) };
+}
+
+// How well a link shows that the agent does the task's work: NEAR only touches it, LIKELY may be doing it,
+// NAMED was dispatched for it, RECORDED is the assignee the goal has.
+const NEAR = 0;
+const LIKELY = 1;
+const NAMED = 2;
+const RECORDED = 3;
+
+/**
+ * Each agent's task and how sure that is. A child is as close to the task as its parent. An agent that ended
+ * before `since`, the goal's start, worked for an earlier goal and links to nothing.
  * @param {DagAgent[]} agents
  * @param {DagTask[]} tasks
- * @returns {Record<string, string>}
+ * @param {number} since
+ * @returns {Map<string, { taskId: string, level: number }>}
  */
-export function resolveAgentTasks(agents, tasks) {
-  /** @type {Record<string, string>} */
-  const linked = {};
+function linkAgents(agents, tasks, since) {
+  /** @type {Map<string, { taskId: string, level: number }>} */
+  const linked = new Map();
   const byId = new Map(tasks.map((item) => [item.id, item]));
   const active = tasks.filter((item) => item.status === "active");
   const assigned = (agent) => {
@@ -385,27 +423,102 @@ export function resolveAgentTasks(agents, tasks) {
     const running = known.filter((id) => byId.get(id).status === "active");
     return running.length === 1 ? running[0] : undefined;
   };
-  const unassignedActive = active.filter((item) => item.assignedAgentId === null);
-  for (const agent of agents) {
-    if (agent.id === MAIN_AGENT_ID) {
-      if (unassignedActive.length === 1) linked[agent.id] = unassignedActive[0].id;
-      continue;
-    }
-    const taskId = assigned(agent)
-      ?? (agent.parentId !== null ? linked[agent.parentId] : undefined)
-      ?? mentioned(agent);
-    if (taskId !== undefined) linked[agent.id] = taskId;
+  const subagents = agents.filter((agent) => agent.id !== MAIN_AGENT_ID && (agent.status === "running" || endOf(agent) >= since));
+  for (const agent of subagents) {
+    const recorded = assigned(agent);
+    const named = dispatchedTask(agent, tasks);
+    const parent = agent.parentId === null ? undefined : linked.get(agent.parentId);
+    const near = mentioned(agent);
+    if (recorded !== undefined) linked.set(agent.id, { taskId: recorded, level: RECORDED });
+    else if (named !== undefined) linked.set(agent.id, { taskId: named.taskId, level: named.sure ? NAMED : LIKELY });
+    else if (parent !== undefined) linked.set(agent.id, parent);
+    else if (near !== undefined) linked.set(agent.id, { taskId: near, level: implementer(agent) ? LIKELY : NEAR });
   }
-  const taken = new Set(Object.entries(linked).filter(([id]) => id !== MAIN_AGENT_ID).map(([, taskId]) => taskId));
+  const taken = new Set([...linked.values()].map((link) => link.taskId));
   const orphanTasks = active.filter((item) => item.assignedAgentId !== null && !taken.has(item.id));
-  const orphanAgents = agents.filter((agent) => agent.id !== MAIN_AGENT_ID && agent.status === "running" && agent.parentId === null && linked[agent.id] === undefined);
+  const orphanAgents = subagents.filter((agent) => agent.status === "running" && agent.parentId === null && !readsOnly(agent) && !linked.has(agent.id));
   if (orphanTasks.length === 1 && orphanAgents.length === 1) {
-    linked[orphanAgents[0].id] = orphanTasks[0].id;
-    for (const agent of agents) {
-      if (linked[agent.id] === undefined && agent.parentId !== null && linked[agent.parentId] !== undefined) linked[agent.id] = linked[agent.parentId];
+    linked.set(orphanAgents[0].id, { taskId: orphanTasks[0].id, level: NEAR });
+    for (const agent of subagents) {
+      const parent = agent.parentId === null ? undefined : linked.get(agent.parentId);
+      if (!linked.has(agent.id) && parent !== undefined) linked.set(agent.id, parent);
     }
   }
+  const worked = new Set(subagents.filter((agent) => {
+    const link = linked.get(agent.id);
+    return link !== undefined && worksOn(agent, link.level, byId.get(link.taskId), byId);
+  }).map((agent) => linked.get(agent.id).taskId));
+  const left = active.filter((item) => item.assignedAgentId === null && !worked.has(item.id));
+  if (left.length === 1 && agents.some((agent) => agent.id === MAIN_AGENT_ID)) linked.set(MAIN_AGENT_ID, { taskId: left[0].id, level: NEAR });
   return linked;
+}
+
+/** A likely link counts where nothing recorded speaks against it: no assignee on an active task, no open dependency on a pending one. */
+function worksOn(agent, level, task, byId) {
+  if (agent.status !== "running" || level < LIKELY) return false;
+  if (level >= NAMED) return true;
+  if (task.status === "active") return implementer(agent) && task.assignedAgentId === null;
+  return task.dependsOn.every((dep) => !byId.has(dep) || byId.get(dep).status === "completed");
+}
+
+/**
+ * Which task each agent works on. Rules, in order: the task's assignedAgentId names the agent; the agent
+ * is named after the task, or its description is; the agent's parent is matched; the agent's prompt named
+ * one task (or one active task among several); one unmatched assigned active task and one unmatched
+ * running root agent pair up. Else unmatched. The main loop is matched to the one active task that has
+ * no assigned agent and no subagent working on it. Agents that ended before `since` are left out.
+ * @param {DagAgent[]} agents
+ * @param {DagTask[]} tasks
+ * @param {number} [since]
+ * @returns {Record<string, string>}
+ */
+export function resolveAgentTasks(agents, tasks, since = 0) {
+  return Object.fromEntries([...linkAgents(agents, tasks, since)].map(([id, link]) => [id, link.taskId]));
+}
+
+/**
+ * The snapshot as drawn: the goal's records corrected by what its agents are doing now. The goal itself is
+ * not changed, so controls must keep reading the recorded task. A task an agent works on is active under
+ * that agent even while the goal still has it pending. A task whose agent ended without a completion is
+ * `agentDone`, waiting for its evidence; on an active task that takes the recorded assignee, or an
+ * implementer when there is none, since main may go on with a task after a review of it ended. Completed and
+ * blocked tasks stay as recorded.
+ * @param {DagSnapshot} snapshot
+ * @param {DagAgent[]} agents
+ * @param {DagState["timeline"]} timeline
+ * @returns {{ snapshot: DagSnapshot, agentTask: Record<string, string>, signature: string }} `signature` changes with the corrections
+ */
+export function overlayAgents(snapshot, agents, timeline) {
+  const links = linkAgents(agents, snapshot.tasks, snapshot.createdAt);
+  const agentTask = Object.fromEntries([...links].map(([id, link]) => [id, link.taskId]));
+  if (snapshot.status !== "active") return { snapshot, agentTask, signature: "" };
+  const byId = new Map(snapshot.tasks.map((item) => [item.id, item]));
+  const levelOf = (agent) => links.get(agent.id).level;
+  const changes = [];
+  const tasks = snapshot.tasks.map((task) => {
+    if (task.status !== "active" && task.status !== "pending") return task;
+    const linked = agents.filter((agent) => agent.id !== MAIN_AGENT_ID && links.get(agent.id)?.taskId === task.id);
+    const running = linked.filter((agent) => worksOn(agent, levelOf(agent), task, byId));
+    // An end from before the task was reopened belongs to the attempt that was given up.
+    const reopenedAt = timeline[task.id]?.reopenedAt ?? 0;
+    const ended = linked.filter((agent) => agent.status === "done" && endOf(agent) >= reopenedAt && levelOf(agent) >= NAMED
+      && (task.status === "pending" || (task.assignedAgentId === null ? implementer(agent) : levelOf(agent) === RECORDED)));
+    const isDone = ended.length > 0 && !linked.some((agent) => agent.status === "running" && levelOf(agent) >= LIKELY);
+    if (running.length === 0 && !isDone) return task;
+    const lead = [...(isDone ? ended : running)].sort((a, b) => levelOf(b) - levelOf(a)
+      || Number(a.parentId !== null) - Number(b.parentId !== null)
+      || (isDone ? endOf(b) - endOf(a) : (b.startedAt ?? 0) - (a.startedAt ?? 0)))[0];
+    const shown = {
+      ...task,
+      status: isDone ? "pending" : "active",
+      assignedAgentId: lead.name ?? (lead.id === task.assignedAgentId ? lead.id : lead.id.slice(0, 8)),
+      ...(isDone ? { agentDone: lead.stopped ? "stopped" : "ended" } : {}),
+      ...(task.status === "pending" && !isDone ? { updatedAt: lead.startedAt ?? 0 } : {}),
+    };
+    changes.push(`${task.id}:${shown.agentDone ?? "run"}:${shown.assignedAgentId}:${shown.updatedAt}`);
+    return shown;
+  });
+  return { snapshot: changes.length > 0 ? { ...snapshot, tasks } : snapshot, agentTask, signature: changes.join(",") };
 }
 
 /**
@@ -413,7 +526,7 @@ export function resolveAgentTasks(agents, tasks) {
  *   seq: number, snapshot: DagSnapshot | null,
  *   ended: { status: "completed" | "cancelled" | "unknown", endedAt: number | null } | null,
  *   error: string | null, fetchedAt: number, root: string | null, home: string | null,
- *   timeline: Record<string, { activeAt?: number, completedAt?: number }>
+ *   timeline: Record<string, { activeAt?: number, completedAt?: number, reopenedAt?: number }>
  * }} DagState
  */
 
@@ -425,12 +538,20 @@ export function initialDagState() {
 const sameJson = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 
 function nextTimeline(prevTimeline, prevSnapshot, snapshot, now) {
-  const carry = prevSnapshot && prevSnapshot.goalId === snapshot.goalId ? prevTimeline : {};
+  const isSameGoal = Boolean(prevSnapshot) && prevSnapshot.goalId === snapshot.goalId;
+  const carry = isSameGoal ? prevTimeline : {};
+  const before = new Map(isSameGoal ? prevSnapshot.tasks.map((item) => [item.id, item.status]) : []);
   /** @type {DagState["timeline"]} */
   const timeline = {};
   for (const item of snapshot.tasks) {
     const entry = { ...(carry[item.id] ?? {}) };
     const at = item.updatedAt > 0 ? item.updatedAt : now;
+    // A retry goes from blocked to pending, or straight to active: a new attempt either way.
+    const was = before.get(item.id);
+    if ((was === "blocked" || was === "completed" || (was === "active" && item.status === "pending")) && (item.status === "pending" || item.status === "active")) {
+      entry.reopenedAt = at;
+      delete entry.activeAt;
+    }
     if (item.status === "active" && entry.activeAt === undefined) entry.activeAt = at;
     if (item.status === "completed" && entry.completedAt === undefined) entry.completedAt = at;
     if (item.status !== "completed") delete entry.completedAt;
