@@ -111,7 +111,7 @@ test("designer judges an agy run by its output and diff, not by exit code 0", ()
 
 test("designer makes bitmaps through agy's image generator and never substitutes them", () => {
   const section = roleText.slice(roleText.indexOf("Bitmap images:\n"), roleText.indexOf("When `agy` does not finish:"));
-  for (const needle of ["`image-generator` subagent", "`IMAGE: <absolute path>`", "Copy only that file into `writeScope`", "alpha channel", "`GenerateImage`", "Do not continue that conversation without subagents", "Never edit the user's hooks", "never substitute an SVG, a placeholder, or a downloaded file", "`Image needed: <target path> | <image prompt> | <original message>`"]) {
+  for (const needle of ["`image-generator` subagent", "`IMAGE: <absolute path>`", "Copy only that file into `writeScope`", "alpha channel", "`GenerateImage`", "Do not continue that conversation without subagents", "Never edit the user's hooks", "Never substitute an SVG, a placeholder, or a downloaded file", "for any reason", "Do not report a missing bitmap as `ESCALATE:`", "`Image needed: <target path> | <image prompt> | <original message>`"]) {
     assert.ok(section.includes(needle), needle);
   }
   assert.match(roleText, /For work other than a bitmap image, if `denied_actions` names only `Subagent`/);

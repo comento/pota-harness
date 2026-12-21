@@ -298,7 +298,7 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
 
 如果已安装 `agy` 而你尚未做出选择，Pota 会在首次调用 `designer` 之前询问一次。同意后，`pota agy allow` 会把下面的 `autoMode.allow` 语句加入 `~/.claude/settings.json`，其他设置保持不变。拒绝后，`pota agy decline` 会记录到 `~/.pota/agy-delegation.json`，之后不再询问，由 host 模型完成工作。在 auto mode 下，Claude 不能扩大自己的权限，因此 Pota 会显示 `allow` 命令，由你自行运行。`pota agy status` 显示当前选择，你也可以随时自行运行这两个命令。`pota agy decline` 会停止委派，但不会删除设置中已加入的语句。如果你在 2.18.0 之前允许过委派，那条语句只涵盖 UI 编辑。Pota 会再询问一次，`pota agy allow` 会把它替换为下面的语句。
 
-位图由 Antigravity 自带的图像生成器制作。如果全局 `agy` hook 对每次工具调用都回答 `ask`，`agy -p` 会拒绝生成图像，而 host 模型无法制作位图。此时 `designer` 不会用其他内容代替，而是报告 `Image needed:` 和图像提示词，你可以在 Antigravity 中制作该图像。
+位图由 Antigravity 自带的图像生成器制作。如果全局 `agy` hook 对每次工具调用都回答 `ask`，`agy -p` 会拒绝生成图像，而 host 模型无法制作位图。此时 `designer` 不会用其他内容代替，而是报告 `Image needed:` 和图像提示词，你可以在 Antigravity 中制作该图像。拒绝委派或未安装 `agy` 时也是如此。
 
 使用 auto mode 时，将以下内容加入 `~/.claude/settings.json`。Claude Code 会忽略项目设置中的 `autoMode`。classifier 仍会检查每次调用：
 

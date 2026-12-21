@@ -312,7 +312,7 @@ Claude Code에서 `designer`는 `agy -p`를 실행해 Gemini에 UI 파일 편집
 
 `agy`가 설치돼 있고 아직 정하지 않았다면, Pota는 `designer`를 처음 부르기 직전에 한 번 묻습니다. 동의하면 `pota agy allow`가 아래 `autoMode.allow` 문장을 `~/.claude/settings.json`에 추가하고 나머지는 그대로 둡니다. 거절하면 `pota agy decline`이 `~/.pota/agy-delegation.json`에 기록하며, 다시 묻지 않고 호스트 모델로 작업합니다. auto mode에서는 Claude가 자기 권한을 넓힐 수 없으므로, 직접 실행할 `allow` 명령을 보여 줍니다. 현재 선택은 `pota agy status`로 볼 수 있고, 두 명령은 언제든 직접 실행할 수 있습니다. `pota agy decline`은 위임을 멈추지만 설정에 넣은 문장은 지우지 않습니다. 2.18.0 이전에 위임을 허용했다면 그 문장은 UI 편집만 다룹니다. Pota가 한 번 더 묻고, `pota agy allow`가 그 문장을 아래 문장으로 바꿉니다.
 
-비트맵 이미지는 Antigravity의 이미지 생성기로 만듭니다. 전역 `agy` hook이 모든 도구 호출에 `ask`로 답하면 `agy -p`가 이미지 생성을 거부하며, 호스트 모델은 비트맵을 만들 수 없습니다. 이때 `designer`는 다른 결과물로 바꾸지 않고 `Image needed:`와 이미지 지시문을 보고하므로, Antigravity에서 직접 만들 수 있습니다.
+비트맵 이미지는 Antigravity의 이미지 생성기로 만듭니다. 전역 `agy` hook이 모든 도구 호출에 `ask`로 답하면 `agy -p`가 이미지 생성을 거부하며, 호스트 모델은 비트맵을 만들 수 없습니다. 이때 `designer`는 다른 결과물로 바꾸지 않고 `Image needed:`와 이미지 지시문을 보고하므로, Antigravity에서 직접 만들 수 있습니다. 위임을 거절했거나 `agy`가 설치돼 있지 않을 때도 같습니다.
 
 auto mode에서는 `~/.claude/settings.json`에 다음을 추가합니다. Claude Code는 프로젝트 설정의 `autoMode`를 무시합니다. 호출마다 classifier 검사는 계속됩니다.
 

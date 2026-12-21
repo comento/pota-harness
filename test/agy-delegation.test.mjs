@@ -176,7 +176,7 @@ test("an approval from before 2.18.0 covers UI edits only: the user is asked aga
 test("the agy call itself is stopped inside designer, whatever dispatched it", async () => {
   await withHome(async ({ env, project, pota, bin }) => {
     const call = (command = "agy -p 'x' --mode accept-edits", agent_type = "pota:designer") => agyDispatchBlock({ tool_name: "Bash", agent_type, tool_input: { command } }, { env, cwd: project });
-    assert.match(call(), /has not approved.*Nothing was sent.*host's model/);
+    assert.match(call(), /has not approved.*Nothing was sent.*host's model.*report those as `Image needed:`/);
     assert.equal(call("agy models"), null);
     assert.equal(call("agy -p x", "pota:worker"), null);
     assert.equal(agyDispatchBlock({ tool_name: "Bash", tool_input: { command: "agy -p x" } }, { env, cwd: project }), null, "the user's own main-session call");

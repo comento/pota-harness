@@ -298,7 +298,7 @@ Claude Code では、`designer` が `agy -p` を実行して UI ファイルの�
 
 `agy` がインストール済みでまだ選択していない場合、Pota は最初の `designer` 呼び出しの直前に一度だけ確認します。同意すると `pota agy allow` が下記の `autoMode.allow` の文を `~/.claude/settings.json` に追加し、ほかの設定は変えません。断ると `pota agy decline` が `~/.pota/agy-delegation.json` に記録し、以後は確認せず host model で作業します。auto mode では Claude が自分の権限を広げられないため、自分で実行する `allow` コマンドを表示します。現在の選択は `pota agy status` で確認でき、どちらのコマンドもいつでも自分で実行できます。`pota agy decline` は委任を止めますが、設定に追加した文は削除しません。2.18.0 より前に委任を許可した場合、その文は UI の編集だけを対象にしています。Pota がもう一度だけ確認し、`pota agy allow` がその文を下記の文に置き換えます。
 
-ビットマップ画像は Antigravity の画像生成機能で作ります。グローバルの `agy` hook がすべてのツール呼び出しに `ask` を返すと、`agy -p` は画像生成を拒否します。host model はビットマップを作れません。その場合 `designer` は別のもので代用せず、`Image needed:` と画像の指示文を報告するので、Antigravity で画像を作れます。
+ビットマップ画像は Antigravity の画像生成機能で作ります。グローバルの `agy` hook がすべてのツール呼び出しに `ask` を返すと、`agy -p` は画像生成を拒否します。host model はビットマップを作れません。その場合 `designer` は別のもので代用せず、`Image needed:` と画像の指示文を報告するので、Antigravity で画像を作れます。委任を断った場合や `agy` がインストールされていない場合も同じです。
 
 auto mode では `~/.claude/settings.json` に次を追加します。Claude Code はプロジェクト設定の `autoMode` を無視します。classifier は引き続き呼び出しごとに検査します。
 

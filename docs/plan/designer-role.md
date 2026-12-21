@@ -117,6 +117,7 @@
 - `implement`: 집중 테스트 75개 중 이름 정렬 기대값 1개만 실패해 고쳤고, 이후 `npm run check` 742/742 통과.
 - `verify`: `claude plugin validate .` 통과, `HOME=<임시> agy plugin validate .` 통과(기존 경고 1개: `hooks/hooks.json`은 agy가 읽지 않음), `plan check`·`memory check` 통과.
 - 실제 실행(임시 저장소): 역할 명령으로 SVG 캐릭터 생성 성공(62초, 지정 색·`prefers-reduced-motion` 포함). 작업 사본 플러그인의 `pota:designer` 호출은 옛 동의 때문에 멈추고 다시 물었다. `AGY: unavailable`에서 비트맵을 시키면 파일을 만들지 않고 `Image needed:`를 보고했다.
+- 독립 리뷰(`pota:explorer`, `opus`): 릴리스를 막을 결함 없음. 비트맵 실패 처리 문구 3건(모든 실패 사유 포함, 거절 안내의 비트맵 예외, `ESCALATE:`와의 충돌)을 고쳤다. 기존 결함 1건은 범위 밖으로 남겼다: `pota agy allow`가 설정 쓰기에 실패해도 거절 기록이 먼저 지워져 다시 묻게 된다.
 - 확인하지 못한 것: 새 동의 뒤 `pota:designer`가 비트맵을 끝까지 만드는 전체 경로(동의는 사용자가 직접 실행해야 한다). 같은 명령을 직접 실행한 이미지 생성은 2/2 성공했다. Codex에서의 실행도 확인하지 않았다.
 
 ## Status

@@ -101,7 +101,7 @@ export function agyDispatchBlock(payload, { env = process.env, cwd = process.cwd
     : `Only after an explicit yes run: ${cli} allow. After a no run: ${cli} decline. Then dispatch again.`;
   return [
     `Pota: designer hands UI edits, graphics, and image generation to Google Gemini through agy, and the user has ${uiOnly ? "approved UI edits only" : "not decided whether to allow that"}. Nothing was dispatched.`,
-    `Ask the user now, in their language, and wait for the answer. Say that the task prompt and the repository files agy reads are sent to Google Gemini; that yes applies to every repository and adds one sentence to autoMode.allow in ${agySettingsPath(env)}; and that no is remembered and this host's model does the work.`,
+    `Ask the user now, in their language, and wait for the answer. Say that the task prompt and the repository files agy reads are sent to Google Gemini; that yes applies to every repository and adds one sentence to autoMode.allow in ${agySettingsPath(env)}; and that no is remembered and this host's model does the work, except bitmap images, which it cannot make.`,
     onYes,
     "If that command fails or Claude Code refuses it, do not retry it or edit the settings another way: show the user the message and the command to run themselves.",
     "While it is undecided, unclear, or refused, or when you cannot ask (a subagent or a non-interactive run), run neither command and dispatch with this line in the prompt's CONTEXT, on its own line: `AGY: unavailable (not approved)`.",
@@ -115,7 +115,7 @@ function agyCallBlock(payload, env, cwd) {
   const { status } = agyConsent(env, cwd);
   if (status === "allowed") return null;
   const why = status === "declined" ? "the user declined" : "the user has not approved";
-  return `Pota: ${why} sending design work to Google Gemini through agy. Nothing was sent. Do not retry or reach agy another way: do the work on this host's model and report this as the fallback reason.`;
+  return `Pota: ${why} sending design work to Google Gemini through agy. Nothing was sent. Do not retry or reach agy another way: do the work on this host's model and report this as the fallback reason. It cannot make bitmap images: report those as \`Image needed:\`.`;
 }
 
 // Claude Code resolves agent names without regard to case, spaces, dashes, and underscores.
