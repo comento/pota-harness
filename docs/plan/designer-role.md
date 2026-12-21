@@ -114,6 +114,7 @@
 - Antigravity 커스텀 에이전트는 `tools`에 적은 도구만 받는다. 역할 본문에 새 도구를 쓰게 하면 `agents/*.md`의 `tools`도 같이 고친다.
 - `agy -p`의 메인 에이전트에는 `generate_image`가 없다. 전역 hook이 `ask`를 답하면 이미지 경로가 모두 막힌다.
 - 투명 배경은 지시문에서 `generate_image`에 요청하라고 적어야 PNG 알파로 나온다. 그러지 않으면 흰 배경 JPG가 나올 수 있다.
+- Memory promotion: `docs/memory/policy-surfaces.md`(비트맵 규칙, 동의 문장 교체), `docs/memory/hook-context.md`(옛 이름 인식), `MEMORY.md` 결정 기록.
 
 ## Evidence
 
