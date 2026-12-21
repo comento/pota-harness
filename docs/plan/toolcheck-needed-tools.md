@@ -85,6 +85,11 @@
 
 ## Evidence
 
+- `npm run check`: 740 pass / 0 fail. 실제 저장소 확인: collabo 누락 0, laravel은 Pint 인정 뒤 phpactor·phpstan 2개, cogit은 추적되는 Python 파일 때문에 2개.
+- comento/pota-harness#112 → `dev`(`9235e61`), comento/pota-harness#113 → `main`(`124ee6a`), 태그 `v2.17.1`. 두 PR 모두 CI 8개 통과.
+- 로컬 플러그인 2.17.0 → 2.17.1, `doctor` 정상.
+- 리뷰: 메인 에이전트가 전체 diff를 확인했다. 독립 리뷰는 하지 않았다.
+
 ## Status
 
 - [x] Planned
@@ -92,4 +97,4 @@
 - [x] Module acceptance passed
 - [x] Surface integration passed
 - [x] Reviewed
-- [ ] Delivered
+- [x] Delivered

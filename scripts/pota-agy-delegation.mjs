@@ -4,12 +4,14 @@ import { delimiter, dirname, join } from "node:path";
 import { discoverRepositoryRoot, potaHome, resolvePluginRoot } from "./pota-paths.mjs";
 import { writeJsonAtomic } from "./pota-safe-fs.mjs";
 
-// Whether `ui-designer` may hand work to Google Gemini through `agy` from Claude Code. Pota never grants this by
+// Whether `designer` may hand work to Google Gemini through `agy` from Claude Code. Pota never grants this by
 // itself: the user is asked once, `pota agy allow` adds the sentence below to their settings, and `pota agy decline`
 // is remembered in POTA_HOME.
 export const AGY_DECLINE_FILE = "agy-delegation.json";
 // The same text as the README setting.
-export const AGY_ALLOW_RULE = "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`.";
+export const AGY_ALLOW_RULE = "Delegating design work (UI edits, graphics, and image generation) in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`.";
+// What `pota agy allow` wrote before 2.18.0. It approves UI edits only, so the user is asked again.
+export const AGY_UI_ONLY_RULE = AGY_ALLOW_RULE.replace("design work (UI edits, graphics, and image generation)", "UI edits");
 
 // Some Windows editors start a file with it, and Claude Code accepts that.
 const BOM = /^\uFEFF/;
@@ -27,22 +29,24 @@ function agyConsent(env, cwd) {
   const user = claudeDir ? readSettings(join(claudeDir, "settings.json")) : null;
   const rules = [user, readSettings(join(project, "settings.local.json"))]
     .flatMap((settings) => stringList(settings?.permissions?.allow));
+  const autoRules = stringList(user?.autoMode?.allow);
   const sources = [
     ...(rules.some((rule) => /^Bash\(agy(?: -p)?(?::| ?)\*\)$/.test(rule)) ? ["permissions.allow"] : []),
-    ...(stringList(user?.autoMode?.allow).some((rule) => /\bagy -p\b/.test(rule)) ? ["autoMode.allow"] : []),
+    ...(autoRules.some((rule) => rule !== AGY_UI_ONLY_RULE && /\bagy -p\b/.test(rule)) ? ["autoMode.allow"] : []),
   ];
   if (readSettings(join(potaHome(env), AGY_DECLINE_FILE))?.declined === true) return { status: "declined", sources };
-  return { status: sources.length > 0 ? "allowed" : "ask", sources };
+  return { status: sources.length > 0 ? "allowed" : "ask", sources, uiOnly: autoRules.includes(AGY_UI_ONLY_RULE) };
 }
 
-export function describeAgyDelegation({ status, sources }) {
-  if (status === "unavailable") return "agy not found on PATH (ui-designer uses the host model)";
+export function describeAgyDelegation({ status, sources, uiOnly }) {
+  if (status === "unavailable") return "agy not found on PATH (designer uses the host model)";
   if (status === "declined") {
     const left = sources.length > 0 ? `; still in Claude Code settings: ${sources.join(", ")}` : "";
-    return `declined by the user, so ui-designer uses the host model (pota agy allow turns it on${left})`;
+    return `declined by the user, so designer uses the host model (pota agy allow turns it on${left})`;
   }
   if (status === "allowed") return `agy found; Claude Code settings: ${sources.join(", ")}`;
-  return "agy found; not set up for Claude Code, so Pota asks before the first ui-designer (pota agy allow|decline; agy sends prompts and repository files to Google Gemini)";
+  if (uiOnly) return "agy found; approved for UI edits only, so Pota asks again before the first designer (pota agy allow|decline; it now also covers graphics and image generation)";
+  return "agy found; not set up for Claude Code, so Pota asks before the first designer (pota agy allow|decline; agy sends prompts and repository files to Google Gemini)";
 }
 
 export function agySettingsPath(env = process.env) {
@@ -51,8 +55,9 @@ export function agySettingsPath(env = process.env) {
   return join(claudeDir, "settings.json");
 }
 
-// Adds AGY_ALLOW_RULE to `autoMode.allow` in the user's Claude Code settings and forgets an earlier refusal. Every other
-// value and the key order stay as they are; settings it cannot read safely are left untouched and reported.
+// Adds AGY_ALLOW_RULE to `autoMode.allow` in the user's Claude Code settings and forgets an earlier refusal. A sentence
+// from before 2.18.0 is replaced in place. Every other value and the key order stay as they are; settings it cannot read
+// safely are left untouched and reported.
 export function allowAgyDelegation(env = process.env) {
   const path = agySettingsPath(env);
   const before = readText(path);
@@ -65,7 +70,8 @@ export function allowAgyDelegation(env = process.env) {
   const added = !rules.includes(AGY_ALLOW_RULE);
   rmSync(join(potaHome(env), AGY_DECLINE_FILE), { force: true });
   if (added) {
-    settings.autoMode = { ...autoMode, allow: [...rules, AGY_ALLOW_RULE] };
+    const allow = !rules.includes(AGY_UI_ONLY_RULE) ? [...rules, AGY_ALLOW_RULE] : rules.map((rule) => (rule === AGY_UI_ONLY_RULE ? AGY_ALLOW_RULE : rule));
+    settings.autoMode = { ...autoMode, allow };
     replaceSettings(path, before, settings);
   }
   return { path, added };
@@ -75,17 +81,17 @@ export function declineAgyDelegation(env = process.env, now = new Date()) {
   writeJsonAtomic(join(potaHome(env), AGY_DECLINE_FILE), { declined: true, recordedAt: now.toISOString() });
 }
 
-// Why a `ui-designer` dispatch on Claude Code has to wait, or null. The prompt line `AGY: unavailable` is the way
+// Why a `designer` dispatch on Claude Code has to wait, or null. The prompt line `AGY: unavailable` is the way
 // through without sending anything to Gemini, so a run that cannot ask the user is never stuck here.
 export function agyDispatchBlock(payload, { env = process.env, cwd = process.cwd() } = {}) {
   const input = payload?.tool_input;
   if (payload?.tool_name === "Bash") return agyCallBlock(payload, env, cwd);
-  if (!/^(Agent|Task)$/.test(payload?.tool_name ?? "") || !isUiDesigner(input?.subagent_type)) return null;
+  if (!/^(Agent|Task)$/.test(payload?.tool_name ?? "") || !isDesigner(input?.subagent_type)) return null;
   const said = (state) => new RegExp(`^[\\s>*-]*(?:CONTEXT:\\s*)?\`?AGY:\\s*${state}\\b`, "im").test(String(input?.prompt ?? ""));
   if (said("unavailable") && !said("available")) return null;
-  const { status } = agyDelegation(env, cwd);
+  const { status, uiOnly } = agyDelegation(env, cwd);
   if (status === "declined") {
-    return "Pota: the user declined sending UI work to Google Gemini through agy. Dispatch ui-designer again with this line in the prompt's CONTEXT, on its own line: `AGY: unavailable (declined by the user)`. Do not ask again.";
+    return "Pota: the user declined sending design work to Google Gemini through agy. Dispatch designer again with this line in the prompt's CONTEXT, on its own line: `AGY: unavailable (declined by the user)`. Do not ask again.";
   }
   if (status !== "ask") return null;
   const cli = `node ${JSON.stringify(join(resolvePluginRoot(import.meta.url), "scripts", "pota.mjs"))} agy`;
@@ -94,27 +100,28 @@ export function agyDispatchBlock(payload, { env = process.env, cwd = process.cwd
     ? `Auto mode does not let you widen your own permissions, so never run the allow command yourself. Put it in the question, in its own bash code block, for the user to run if they agree: ${cli} allow. After a no, run: ${cli} decline. Once they say they ran it, or after the no, dispatch again.`
     : `Only after an explicit yes run: ${cli} allow. After a no run: ${cli} decline. Then dispatch again.`;
   return [
-    "Pota: ui-designer hands UI edits to Google Gemini through agy, and the user has not decided whether to allow that. Nothing was dispatched.",
-    `Ask the user now, in their language, and wait for the answer. Say that the task prompt and the repository files agy reads are sent to Google Gemini; that yes applies to every repository and adds one sentence to autoMode.allow in ${agySettingsPath(env)}; and that no is remembered and this host's model does the work.`,
+    `Pota: designer hands UI edits, graphics, and image generation to Google Gemini through agy, and the user has ${uiOnly ? "approved UI edits only" : "not decided whether to allow that"}. Nothing was dispatched.`,
+    `Ask the user now, in their language, and wait for the answer. Say that the task prompt and the repository files agy reads are sent to Google Gemini; that yes applies to every repository and adds one sentence to autoMode.allow in ${agySettingsPath(env)}; and that no is remembered and this host's model does the work, except bitmap images, which it cannot make.`,
     onYes,
     "If that command fails or Claude Code refuses it, do not retry it or edit the settings another way: show the user the message and the command to run themselves.",
     "While it is undecided, unclear, or refused, or when you cannot ask (a subagent or a non-interactive run), run neither command and dispatch with this line in the prompt's CONTEXT, on its own line: `AGY: unavailable (not approved)`.",
   ].join("\n");
 }
 
-// A dispatch can reach `ui-designer` past the check above (the Workflow tool, a prompt that says otherwise), so the
+// A dispatch can reach `designer` past the check above (the Workflow tool, a prompt that says otherwise), so the
 // `agy` call itself is checked too. The hook's PATH may lack an `agy` the shell finds, so PATH is not asked here.
 function agyCallBlock(payload, env, cwd) {
-  if (!isUiDesigner(payload.agent_type) || !/\bagy\s+-p\b/.test(String(payload.tool_input?.command ?? ""))) return null;
+  if (!isDesigner(payload.agent_type) || !/\bagy\s+-p\b/.test(String(payload.tool_input?.command ?? ""))) return null;
   const { status } = agyConsent(env, cwd);
   if (status === "allowed") return null;
   const why = status === "declined" ? "the user declined" : "the user has not approved";
-  return `Pota: ${why} sending UI work to Google Gemini through agy. Nothing was sent. Do not retry or reach agy another way: do the work on this host's model and report this as the fallback reason.`;
+  return `Pota: ${why} sending design work to Google Gemini through agy. Nothing was sent. Do not retry or reach agy another way: do the work on this host's model and report this as the fallback reason. It cannot make bitmap images: report those as \`Image needed:\`.`;
 }
 
 // Claude Code resolves agent names without regard to case, spaces, dashes, and underscores.
-function isUiDesigner(type) {
-  return String(type ?? "").toLowerCase().replace(/[\p{White_Space}\p{Pd}_]/gu, "") === "pota:uidesigner";
+// `ui-designer` is the name before 2.18.0; a session that started on the old version can still use it.
+function isDesigner(type) {
+  return /^pota:(?:ui)?designer$/.test(String(type ?? "").toLowerCase().replace(/[\p{White_Space}\p{Pd}_]/gu, ""));
 }
 
 function claudeConfigDir(env) {

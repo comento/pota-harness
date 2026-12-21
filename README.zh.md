@@ -69,7 +69,7 @@ agy plugin install https://github.com/comento/pota-harness
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop (在 `/hooks` 中批准后) | SessionStart, PreInvocation(prompt context), PostToolUse, Stop；没有 SubagentStop |
-| Agents `explorer`, `ui-designer`, `worker` | 有(plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)，由 orchestrator 放在 dispatch prompt 开头(Codex plugin 无法注册 agents) | 有(plugin 中的 `agents/`) |
+| Agents `explorer`, `designer`, `worker` | 有(plugin agents `pota:explorer`, `pota:designer`, `pota:worker`) | role files(`skills/pota-work/roles/`)，由 orchestrator 放在 dispatch prompt 开头(Codex plugin 无法注册 agents) | 有(plugin 中的 `agents/`) |
 | DAG 面板 | mod pane，用 mod 命令 `/dag` 打开 | MCP App(`pota-dag` server)，用 `$pota-dag` 打开 | MCP App(`pota-dag` server)，用 `/pota-dag` 打开 |
 
 Antigravity `invoke_subagent` 中的 agent 名称和 Codex 的 role file 方式尚未在真实 session 中运行；仅确认了 `agy plugin validate` 能处理这 3 个 agents。
@@ -192,7 +192,7 @@ root files 保持简短，细节移到 `docs/` 下，让 agents 只读取当前�
 下面的 `pota <command>` 指用 session start 的 `Pota CLI:` 行中的路径运行的 `node "<pluginRoot>/scripts/pota.mjs" <command>`(见 [Running the Pota CLI](#running-the-pota-cli))。
 
 - `pota doctor [--json]`: 对此 plugin 副本和 `~/.pota` 的只读诊断：版本、`pluginRoot`、Node.js(18 或更高)、`POTA_HOME` 是否可写、此副本的 4 个版本表面是否一致、必需文件、1.x 安装(`none`、`present <version>` 或 `blocked <reason>`)、每个 host 的最后一次删除报告(含保留路径和手动命令)，以及非失败的 `agy-delegation:`、`plugin-auto-update:` 和 `comment-checker:` 状态行。不与其他 host 的副本比较。检查失败时 exit 1，用法错误 exit 2。
-- `pota agy status|allow|decline`: 显示或记录在 Claude Code 上是否允许 `ui-designer` 通过 `agy` 把 UI 工作发送到 Google Gemini([详情](#gemini-delegation-from-claude-code))。
+- `pota agy status|allow|decline`: 显示或记录在 Claude Code 上是否允许 `designer` 通过 `agy` 把设计工作发送到 Google Gemini([详情](#gemini-delegation-from-claude-code))。
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 手动执行 1.x 安装的删除。`status` 显示运行时会做什么以及最后的报告；`run` 需要 `--host <host>` 或 `--all`(所有 host，包括尚未安装 plugin 的 host)，`--dry-run` 只显示计划而不做任何改变。删除被拒绝时 exit 1，用法错误 exit 2。
 - `pota toolcheck`: 检测 repository stacks 和 required tools；只执行已批准的 supported installer，否则返回 `installer-unavailable`。
 - `pota cleanup --root <repo>`: 默认只读报告 legacy project-local `.pota` residue。`--yes` 将 valid active state 迁移/协调到 user-home store，只删除 known state/lock/tool residue，保留 unknown files，并且仅在目录为空时清理目录。
@@ -286,7 +286,7 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
 ## Delegation
 
 - `explorer`: 可用时处理 read-only codebase discovery、impact analysis、pattern search 和 read-only verification。
-- `ui-designer`: 在不更改业务逻辑或 API/状态契约的前提下，处理前端 UI 草稿、布局、标记、CSS/样式、设计 token 和简单展示组件（在 Antigravity 上原生运行 Gemini；在 Claude Code/Codex 上通过 `agy` CLI 委托给 Gemini，`agy` 无法完成时 fallback 到当前 host 模型）。
+- `designer`: 在不更改业务逻辑或 API/状态契约的前提下，负责视觉设计：前端 UI 草稿、布局、标记、CSS/样式、设计 token、简单展示组件、SVG 图标和插图、角色、动效以及位图（在 Antigravity 上原生运行 Gemini；在 Claude Code/Codex 上通过 `agy` CLI 委托给 Gemini，`agy` 无法完成时 fallback 到当前 host 模型）。
 - `worker`: 处理具有明确 file ownership 的 bounded implementation 或 verification task。
 - Main session: 当下一步立即依赖结果时，本地处理 urgent blocking work。
 
@@ -294,9 +294,11 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
 
 ### Gemini Delegation From Claude Code
 
-在 Claude Code 上，`ui-designer` 运行 `agy -p`，让 Gemini 编辑 UI 文件。**任务提示词和 `agy` 读取的仓库文件会发送到 Google Gemini。** Pota 无法替你授予此权限，未经你明确同意也不会修改设置文件。没有相应设置时，auto mode 可能拒绝该调用(`[Unsanctioned Communication]`)，此时 `ui-designer` 会用 host 模型完成工作并报告拒绝原因。`pota doctor` 的 `agy-delegation:` 行会显示是否已有设置。
+在 Claude Code 上，`designer` 运行 `agy -p`，让 Gemini 编辑 UI 文件并制作图形。**任务提示词和 `agy` 读取的仓库文件会发送到 Google Gemini。** Pota 无法替你授予此权限，未经你明确同意也不会修改设置文件。没有相应设置时，auto mode 可能拒绝该调用(`[Unsanctioned Communication]`)，此时 `designer` 会用 host 模型完成工作并报告拒绝原因。`pota doctor` 的 `agy-delegation:` 行会显示是否已有设置。
 
-如果已安装 `agy` 而你尚未做出选择，Pota 会在首次调用 `ui-designer` 之前询问一次。同意后，`pota agy allow` 会把下面的 `autoMode.allow` 语句加入 `~/.claude/settings.json`，其他设置保持不变。拒绝后，`pota agy decline` 会记录到 `~/.pota/agy-delegation.json`，之后不再询问，由 host 模型完成工作。在 auto mode 下，Claude 不能扩大自己的权限，因此 Pota 会显示 `allow` 命令，由你自行运行。`pota agy status` 显示当前选择，你也可以随时自行运行这两个命令。`pota agy decline` 会停止委派，但不会删除设置中已加入的语句。
+如果已安装 `agy` 而你尚未做出选择，Pota 会在首次调用 `designer` 之前询问一次。同意后，`pota agy allow` 会把下面的 `autoMode.allow` 语句加入 `~/.claude/settings.json`，其他设置保持不变。拒绝后，`pota agy decline` 会记录到 `~/.pota/agy-delegation.json`，之后不再询问，由 host 模型完成工作。在 auto mode 下，Claude 不能扩大自己的权限，因此 Pota 会显示 `allow` 命令，由你自行运行。`pota agy status` 显示当前选择，你也可以随时自行运行这两个命令。`pota agy decline` 会停止委派，但不会删除设置中已加入的语句。如果你在 2.18.0 之前允许过委派，那条语句只涵盖 UI 编辑。Pota 会再询问一次，`pota agy allow` 会把它替换为下面的语句。
+
+位图由 Antigravity 自带的图像生成器制作。如果全局 `agy` hook 对每次工具调用都回答 `ask`，`agy -p` 会拒绝生成图像，而 host 模型无法制作位图。此时 `designer` 不会用其他内容代替，而是报告 `Image needed:` 和图像提示词，你可以在 Antigravity 中制作该图像。拒绝委派或未安装 `agy` 时也是如此。
 
 使用 auto mode 时，将以下内容加入 `~/.claude/settings.json`。Claude Code 会忽略项目设置中的 `autoMode`。classifier 仍会检查每次调用：
 
@@ -305,7 +307,7 @@ Pota 的 reusable instructions 为了 global use 使用英文编写。除非用�
   "autoMode": {
     "allow": [
       "$defaults",
-      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+      "Delegating design work (UI edits, graphics, and image generation) in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
     ]
   }
 }

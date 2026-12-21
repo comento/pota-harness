@@ -69,7 +69,7 @@ agy plugin install https://github.com/comento/pota-harness
 | --- | --- | --- | --- |
 | Skill | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hook | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop (`/hooks`에서 승인한 뒤) | SessionStart, PreInvocation(프롬프트 컨텍스트), PostToolUse, Stop. SubagentStop 없음 |
-| Agent `explorer`, `ui-designer`, `worker` | 있음(플러그인 agent `pota:explorer`, `pota:ui-designer`, `pota:worker`) | 역할 파일(`skills/pota-work/roles/`)을 orchestrator가 dispatch 프롬프트 맨 앞에 넣음(Codex 플러그인은 agent를 등록할 수 없음) | 있음(플러그인의 `agents/`) |
+| Agent `explorer`, `designer`, `worker` | 있음(플러그인 agent `pota:explorer`, `pota:designer`, `pota:worker`) | 역할 파일(`skills/pota-work/roles/`)을 orchestrator가 dispatch 프롬프트 맨 앞에 넣음(Codex 플러그인은 agent를 등록할 수 없음) | 있음(플러그인의 `agents/`) |
 | DAG 패널 | mod pane, mod 명령 `/dag`로 엶 | MCP App(`pota-dag` 서버), `$pota-dag`로 엶 | MCP App(`pota-dag` 서버), `/pota-dag`로 엶 |
 
 Antigravity `invoke_subagent`의 agent 이름과 Codex 역할 파일 방식은 아직 실제 세션에서 실행해 보지 않았으며, `agy plugin validate`가 agent 3개를 처리하는 것까지만 확인했습니다.
@@ -201,7 +201,7 @@ script, template, agent, model guidance는 호스트의 플러그인 사본에 �
 아래의 `pota <command>`는 세션 시작의 `Pota CLI:` 줄에 나온 경로로 실행하는 `node "<pluginRoot>/scripts/pota.mjs" <command>`입니다([Running the Pota CLI](#running-the-pota-cli) 참고).
 
 - `pota doctor [--json]`: 이 플러그인 사본과 `~/.pota`를 읽기만 하는 진단입니다. 버전, `pluginRoot`, Node.js(18 이상), `POTA_HOME` 쓰기 가능 여부, 이 사본의 버전 표면 4개 일치 여부, 필수 파일, 1.x 설치본(`none`, `present <version>`, `blocked <reason>`), 호스트별 마지막 제거 보고서(남긴 경로와 수동 명령 포함), 비차단 `agy-delegation:`, `plugin-auto-update:`, `comment-checker:` 상태 줄을 보여 줍니다. 다른 호스트의 사본과 비교하지 않습니다. 검사가 실패하면 exit 1, 사용법 오류는 exit 2입니다.
-- `pota agy status|allow|decline`: Claude Code에서 `ui-designer`가 `agy`로 UI 작업을 Google Gemini에 보내도 되는지 보여 주거나 기록합니다([자세히](#gemini-delegation-from-claude-code)).
+- `pota agy status|allow|decline`: Claude Code에서 `designer`가 `agy`로 디자인 작업을 Google Gemini에 보내도 되는지 보여 주거나 기록합니다([자세히](#gemini-delegation-from-claude-code)).
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: 1.x 설치본 제거를 직접 실행합니다. `status`는 실행하면 할 일과 마지막 보고서를 보여 줍니다. `run`은 `--host <host>` 또는 `--all`(플러그인을 아직 설치하지 않은 호스트까지 모든 호스트)이 필요하고, `--dry-run`은 아무것도 바꾸지 않고 계획만 보여 줍니다. 제거가 거부되면 exit 1, 사용법 오류는 exit 2입니다.
 - `pota toolcheck`: 저장소 스택과 필요한 LSP·검증 도구를 확인하며, 승인된 지원 installer만 실행합니다.
 - `pota cleanup --root <repo>`: 기본값은 legacy 프로젝트 로컬 `.pota` 잔여물을 읽기 전용으로 보고합니다. `--yes`는 유효한 활성 상태를 사용자 홈 저장소로 조정·이관하고 알려진 상태/lock/tool 잔여물만 제거하며, 알 수 없는 파일은 보존하고 비었을 때만 디렉터리를 정리합니다. `state.lock`은 이 host에서 owner 프로세스가 종료된 유효한 lock 레코드일 때만 삭제하고, 격리된 `state.lock.stale.*` 파일은 유효한 레코드의 nonce가 파일 이름과 일치할 때만 삭제합니다. owner가 살아 있거나 다른 host의 lock, 파싱할 수 없는 lock은 보존하고 `preservedReasons`에 사유를 남깁니다. `--help`와 `--version`은 exit 0, 사용법 오류는 exit 2, 실행 오류는 `Pota cleanup error:` 한 줄과 exit 1입니다.
@@ -300,7 +300,7 @@ Pota의 재사용 지침은 전역 사용을 위해 영어로 작성됩니다. �
 ## Delegation
 
 - `explorer`: 가능한 경우 read-only codebase discovery, impact analysis, pattern search, read-only verification을 처리합니다.
-- `ui-designer`: 비즈니스 로직이나 API/상태 계약을 바꾸지 않는 범위에서 프론트엔드 UI 초안, 레이아웃, 마크업, CSS/스타일링, 디자인 토큰, 단순 프레젠테이션 컴포넌트를 처리합니다(Antigravity에서는 Gemini로 네이티브 실행, Claude Code/Codex에서는 `agy` CLI로 Gemini에 위임하고 `agy`가 끝내지 못하면 현재 호스트 모델로 fallback).
+- `designer`: 비즈니스 로직이나 API/상태 계약을 바꾸지 않는 범위에서 시각 디자인을 맡습니다. 프론트엔드 UI 초안, 레이아웃, 마크업, CSS/스타일링, 디자인 토큰, 단순 프레젠테이션 컴포넌트, SVG 아이콘과 일러스트, 캐릭터, 모션, 비트맵 이미지를 처리합니다(Antigravity에서는 Gemini로 네이티브 실행, Claude Code/Codex에서는 `agy` CLI로 Gemini에 위임하고 `agy`가 끝내지 못하면 현재 호스트 모델로 fallback).
 - `worker`: 명확한 file ownership이 있는 실제 implementation edit 또는 verification task를 처리합니다.
 - Main session: orchestrate, verify, evidence 기록을 맡으며, 다음 단계가 즉시 결과에 의존하는 urgent non-implementation blocking work만 로컬에서 처리합니다. 다만 subagent 도구가 없으면 main agent가 implementation을 직접 인계합니다.
 
@@ -308,9 +308,11 @@ Pota의 재사용 지침은 전역 사용을 위해 영어로 작성됩니다. �
 
 ### Gemini Delegation From Claude Code
 
-Claude Code에서 `ui-designer`는 `agy -p`를 실행해 Gemini에 UI 파일 편집을 맡깁니다. **작업 지시문과 `agy`가 읽는 저장소 파일은 Google Gemini로 전송됩니다.** Pota는 이 권한을 대신 줄 수 없고, 명시적 승인 없이 설정 파일을 고치지 않습니다. 설정이 없으면 auto mode가 호출을 거부할 수 있으며(`[Unsanctioned Communication]`), 이때 `ui-designer`는 호스트 모델로 작업하고 거부 사유를 보고합니다. 설정이 있는지는 `pota doctor`의 `agy-delegation:` 줄에서 볼 수 있습니다.
+Claude Code에서 `designer`는 `agy -p`를 실행해 Gemini에 UI 파일 편집과 그래픽 제작을 맡깁니다. **작업 지시문과 `agy`가 읽는 저장소 파일은 Google Gemini로 전송됩니다.** Pota는 이 권한을 대신 줄 수 없고, 명시적 승인 없이 설정 파일을 고치지 않습니다. 설정이 없으면 auto mode가 호출을 거부할 수 있으며(`[Unsanctioned Communication]`), 이때 `designer`는 호스트 모델로 작업하고 거부 사유를 보고합니다. 설정이 있는지는 `pota doctor`의 `agy-delegation:` 줄에서 볼 수 있습니다.
 
-`agy`가 설치돼 있고 아직 정하지 않았다면, Pota는 `ui-designer`를 처음 부르기 직전에 한 번 묻습니다. 동의하면 `pota agy allow`가 아래 `autoMode.allow` 문장을 `~/.claude/settings.json`에 추가하고 나머지는 그대로 둡니다. 거절하면 `pota agy decline`이 `~/.pota/agy-delegation.json`에 기록하며, 다시 묻지 않고 호스트 모델로 작업합니다. auto mode에서는 Claude가 자기 권한을 넓힐 수 없으므로, 직접 실행할 `allow` 명령을 보여 줍니다. 현재 선택은 `pota agy status`로 볼 수 있고, 두 명령은 언제든 직접 실행할 수 있습니다. `pota agy decline`은 위임을 멈추지만 설정에 넣은 문장은 지우지 않습니다.
+`agy`가 설치돼 있고 아직 정하지 않았다면, Pota는 `designer`를 처음 부르기 직전에 한 번 묻습니다. 동의하면 `pota agy allow`가 아래 `autoMode.allow` 문장을 `~/.claude/settings.json`에 추가하고 나머지는 그대로 둡니다. 거절하면 `pota agy decline`이 `~/.pota/agy-delegation.json`에 기록하며, 다시 묻지 않고 호스트 모델로 작업합니다. auto mode에서는 Claude가 자기 권한을 넓힐 수 없으므로, 직접 실행할 `allow` 명령을 보여 줍니다. 현재 선택은 `pota agy status`로 볼 수 있고, 두 명령은 언제든 직접 실행할 수 있습니다. `pota agy decline`은 위임을 멈추지만 설정에 넣은 문장은 지우지 않습니다. 2.18.0 이전에 위임을 허용했다면 그 문장은 UI 편집만 다룹니다. Pota가 한 번 더 묻고, `pota agy allow`가 그 문장을 아래 문장으로 바꿉니다.
+
+비트맵 이미지는 Antigravity의 이미지 생성기로 만듭니다. 전역 `agy` hook이 모든 도구 호출에 `ask`로 답하면 `agy -p`가 이미지 생성을 거부하며, 호스트 모델은 비트맵을 만들 수 없습니다. 이때 `designer`는 다른 결과물로 바꾸지 않고 `Image needed:`와 이미지 지시문을 보고하므로, Antigravity에서 직접 만들 수 있습니다. 위임을 거절했거나 `agy`가 설치돼 있지 않을 때도 같습니다.
 
 auto mode에서는 `~/.claude/settings.json`에 다음을 추가합니다. Claude Code는 프로젝트 설정의 `autoMode`를 무시합니다. 호출마다 classifier 검사는 계속됩니다.
 
@@ -319,7 +321,7 @@ auto mode에서는 `~/.claude/settings.json`에 다음을 추가합니다. Claud
   "autoMode": {
     "allow": [
       "$defaults",
-      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+      "Delegating design work (UI edits, graphics, and image generation) in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
     ]
   }
 }
