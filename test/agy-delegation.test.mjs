@@ -65,6 +65,22 @@ test("allow creates missing settings and appends to the user's own list without 
   });
 });
 
+test("a refusal stays when allow cannot write the settings", { skip: windows || process.getuid?.() === 0 }, async () => {
+  await withHome(async ({ pota, claude, settings, status }) => {
+    await writeFile(settings, "{}");
+    assert.equal(pota("decline").status, 0);
+    await chmod(claude, 0o500);
+    try {
+      assert.equal(pota("allow").status, 1);
+      assert.equal(status(), "declined");
+    } finally {
+      await chmod(claude, 0o700);
+    }
+    assert.equal(pota("allow").status, 0);
+    assert.equal(status(), "allowed");
+  });
+});
+
 test("allow leaves settings it cannot read safely untouched", async () => {
   await withHome(async ({ pota, settings, status }) => {
     for (const text of ["{ // comment\n}", '{"a": 12345678901234567890}', '{"a": {"x": 1}, "a": 2}', '{"b": 1, "7": 2}', "[]", '{"autoMode": []}', '{"autoMode": null}', '{"autoMode": {"allow": "agy"}}']) {
@@ -164,7 +180,7 @@ test("an approval from before 2.18.0 covers UI edits only: the user is asked aga
     await writeFile(settings, JSON.stringify({ autoMode: { allow: ["first", AGY_UI_ONLY_RULE, "last"] } }));
     assert.equal(status(), "ask");
     assert.match(pota("status").stdout, /approved for UI edits only/);
-    assert.match(agyDispatchBlock(dispatch(), { env, cwd: project }), /the user has approved UI edits only\. Nothing was dispatched/);
+    assert.match(agyDispatchBlock(dispatch(), { env, cwd: project }), /the user has approved UI edits only\. Nothing was dispatched[\s\S]*except bitmap images, which it cannot make/);
     assert.equal(pota("allow").status, 0);
     assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")).autoMode.allow, ["first", AGY_ALLOW_RULE, "last"]);
     assert.equal(status(), "allowed");

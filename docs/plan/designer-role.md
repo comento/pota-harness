@@ -114,6 +114,7 @@
 - Antigravity 커스텀 에이전트는 `tools`에 적은 도구만 받는다. 역할 본문에 새 도구를 쓰게 하면 `agents/*.md`의 `tools`도 같이 고친다.
 - `agy -p`의 메인 에이전트에는 `generate_image`가 없다. 전역 hook이 `ask`를 답하면 이미지 경로가 모두 막힌다.
 - 투명 배경은 지시문에서 `generate_image`에 요청하라고 적어야 PNG 알파로 나온다. 그러지 않으면 흰 배경 JPG가 나올 수 있다.
+- Memory promotion: `docs/memory/policy-surfaces.md`(비트맵 규칙, 동의 문장 교체), `docs/memory/hook-context.md`(옛 이름 인식), `MEMORY.md` 결정 기록.
 
 ## Evidence
 
@@ -121,6 +122,7 @@
 - `verify`: `claude plugin validate .` 통과, `HOME=<임시> agy plugin validate .` 통과(기존 경고 1개: `hooks/hooks.json`은 agy가 읽지 않음), `plan check`·`memory check` 통과.
 - 실제 실행(임시 저장소): 역할 명령으로 SVG 캐릭터 생성 성공(62초, 지정 색·`prefers-reduced-motion` 포함). 작업 사본 플러그인의 `pota:designer` 호출은 옛 동의 때문에 멈추고 다시 물었다. `AGY: unavailable`에서 비트맵을 시키면 파일을 만들지 않고 `Image needed:`를 보고했다.
 - 독립 리뷰(`pota:explorer`, `opus`): 릴리스를 막을 결함 없음. 비트맵 실패 처리 문구 3건(모든 실패 사유 포함, 거절 안내의 비트맵 예외, `ESCALATE:`와의 충돌)을 고쳤다. 기존 결함 1건은 범위 밖으로 남겼다: `pota agy allow`가 설정 쓰기에 실패해도 거절 기록이 먼저 지워져 다시 묻게 된다.
+- 배포: comento/pota-harness#115 → `dev`(`f2e370b`), comento/pota-harness#116 → `main`(`cf8bdaa`), 태그 `v2.18.0`. 두 PR 모두 CI 8개 통과. 로컬 플러그인 2.17.1 → 2.18.0, `doctor` 정상.
 - 확인하지 못한 것: 새 동의 뒤 `pota:designer`가 비트맵을 끝까지 만드는 전체 경로(동의는 사용자가 직접 실행해야 한다). 같은 명령을 직접 실행한 이미지 생성은 2/2 성공했다. Codex에서의 실행도 확인하지 않았다.
 
 ## Status
@@ -130,4 +132,4 @@
 - [x] Module acceptance passed
 - [x] Surface integration passed
 - [x] Reviewed
-- [ ] Delivered
+- [x] Delivered

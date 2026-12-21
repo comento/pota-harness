@@ -4,8 +4,6 @@
 
 ## Active Plans
 
-- [designer-role](docs/plan/designer-role.md): `ui-designer`를 `designer`로 바꾸고 그래픽 제작까지 확대, 2.18.0 릴리스
-
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -14,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [designer-role](docs/plan/designer-role.md): `ui-designer`를 `designer`로 바꾸고 그래픽 제작까지 확대, 2.18.0 릴리스
 - [toolcheck-needed-tools](docs/plan/toolcheck-needed-tools.md): `toolcheck` 감지 범위 축소, 작업에 필요한 도구만 설치 질문, 2.17.1 릴리스
 - [agy-consent](docs/plan/agy-consent.md): `ui-designer`를 처음 쓸 때 Gemini 위임을 한 번 묻고 설정, 2.17.0 릴리스
 - [dag-live-agents](docs/plan/dag-live-agents.md): DAG 카드에 실제 에이전트 상태 반영, 동시 실행 상한 12, 2.16.0 릴리스
@@ -33,4 +32,3 @@
 - [design-gate-and-plan-index](docs/plan/design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
 - [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
 - [closing-report-and-eval-gaps](docs/plan/closing-report-and-eval-gaps.md): 재현 경로≠원인 규칙, 완료 보고 규칙, 비코드 과제·판정 수정, sonnet 확인, `2.12.0` 릴리스
-- [noncode-verification-and-loop-check](docs/plan/noncode-verification-and-loop-check.md): 비코드 작업의 확인 방법과 반복 처리 규칙, goal 없는 Stop 문장은 측정 뒤 제외, `2.12.0` 릴리스
