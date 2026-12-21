@@ -26,7 +26,7 @@ test("each role body is byte-identical across the Claude, Antigravity, and role-
 test("Antigravity agents use the array-tools frontmatter with no model", () => {
   const tools = {
     explorer: "[read_file, run_command]",
-    "designer": "[read_file, edit_file, write_file, run_command]",
+    "designer": "[read_file, edit_file, write_file, run_command, generate_image]",
     worker: "[read_file, edit_file, write_file, run_command]",
   };
   for (const name of names) {

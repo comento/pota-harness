@@ -44,7 +44,7 @@ agy -p "<prompt>" --model gemini-4-neon-medium --mode accept-edits --disable-sla
 Bitmap images:
 
 - Draw simple shapes, and anything that must scale, recolor, or animate, as SVG or CSS. Generate a bitmap when the assignment asks for one or shapes cannot express the picture.
-- On Antigravity, use the host's `image-generator` subagent and save the result inside `writeScope`.
+- On Antigravity, call `generate_image` yourself, copy the file it saved into `writeScope`, and check it as described below.
 - On Claude Code / Codex, use the same `agy` command. In the prompt, tell it to use the `image-generator` subagent, and give the subject, style, aspect ratio, exact hex colors, and absolute paths of reference images. When the background must be transparent, say to request a transparent background from `generate_image`. Tell it to leave the file where the tool saves it, without converting, copying, or moving it, and to end with `IMAGE: <absolute path>`.
 - That file is outside the repository, so an unchanged `writeScope` is not a failure here; a missing `IMAGE:` file is. Copy only that file into `writeScope`, open it and compare it with the brief, and check the format, the size, and the alpha channel yourself, because `agy` cannot. Convert or resize it with tools that are already installed.
 - If `denied_actions` names `Subagent`, `DefineSubagent`, or `GenerateImage`, a `PreToolUse` hook in the user's global `agy` configuration probably answered `ask`. Do not continue that conversation without subagents: `agy` has no other image tool. Never edit the user's hooks.

@@ -83,6 +83,8 @@
 | Orca hook 있음, `generate_image`만 가진 임시 에이전트를 `--agent`로 실행 | 거부(`GenerateImage`) |
 | Orca hook 제거, 서브에이전트, 저장 위치까지 지시 | 이미지 생성 성공(흰 배경 JPG). 변환·복사는 셸 제한으로 거부 |
 | Orca hook 제거, 투명 배경을 요청하고 파일은 그대로 두라고 지시 | 2/2 성공, 46~47초, 1024x1024 RGBA PNG(투명 61%, 82%) |
+| Antigravity 네이티브 `designer`, `tools`에 `generate_image` 없음 | 도구가 없어 만들지 못하고 `Image needed:` 보고 |
+| 같은 역할, `tools`에 `generate_image` 추가 | 2/2 성공, 60~73초, 저장 위치까지 복사, 1024x1024 RGBA PNG. 모델은 `gemini-nano-banana-3`(503 뒤 1회 재시도 포함) |
 
 - 결과 파일은 저장소가 아니라 `~/.gemini/antigravity-cli/brain/<conversation>/`에 생긴다. 호스트가 옮긴다.
 
@@ -109,6 +111,7 @@
 
 ## Learnings
 
+- Antigravity 커스텀 에이전트는 `tools`에 적은 도구만 받는다. 역할 본문에 새 도구를 쓰게 하면 `agents/*.md`의 `tools`도 같이 고친다.
 - `agy -p`의 메인 에이전트에는 `generate_image`가 없다. 전역 hook이 `ask`를 답하면 이미지 경로가 모두 막힌다.
 - 투명 배경은 지시문에서 `generate_image`에 요청하라고 적어야 PNG 알파로 나온다. 그러지 않으면 흰 배경 JPG가 나올 수 있다.
 
