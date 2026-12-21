@@ -154,7 +154,7 @@ function runModelCommand(args) {
 
 const AGY_USAGE = "Usage: pota agy status | allow | decline";
 
-// The user's answer to whether `ui-designer` may send work to Google Gemini through `agy` from Claude Code.
+// The user's answer to whether `designer` may send work to Google Gemini through `agy` from Claude Code.
 function runAgyCommand(args) {
   const [action = "status", ...rest] = args;
   if (rest.length === 0 && action === "--help") {
@@ -178,7 +178,7 @@ function runAgyCommand(args) {
   }
   if (action === "decline") {
     declineAgyDelegation();
-    console.log("agy delegation: declined (ui-designer uses the host model; pota agy allow turns it on)");
+    console.log("agy delegation: declined (designer uses the host model; pota agy allow turns it on)");
     return;
   }
   const current = agyDelegation();

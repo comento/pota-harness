@@ -14,7 +14,7 @@ const snapshot = (tasks, extra = {}) => ({
   goalId: "g", title: "Goal", planId: "p", status: "active", blocker: null, revision: 1, createdAt: T0, requiredEvidence: [], evidence: [], tasks, ...extra,
 });
 const agent = (id, extra = {}) => ({
-  id, name: null, type: "pota:ui-designer", description: "", model: null, parentId: null, mentions: [], status: "running",
+  id, name: null, type: "pota:designer", description: "", model: null, parentId: null, mentions: [], status: "running",
   activity: "Edit x", startedAt: T0 + 10, activityAt: T0 + 20, calls: 1, ...extra,
 });
 const main = agent("main", { name: "main", type: null });

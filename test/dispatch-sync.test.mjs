@@ -32,7 +32,7 @@ const parallel = [
 async function dispatch(root, input, { locale = "en-US", ...payload } = {}) {
   const result = await runStateResult("post-tool-use", {
     root, locale,
-    payload: { session_id: SESSION, cwd: root, tool_name: "Agent", tool_input: { subagent_type: "pota:ui-designer", description: "", prompt: "TASK: x", ...input }, ...payload },
+    payload: { session_id: SESSION, cwd: root, tool_name: "Agent", tool_input: { subagent_type: "pota:designer", description: "", prompt: "TASK: x", ...input }, ...payload },
   });
   return result.hookOutput?.hookSpecificOutput?.additionalContext ?? "";
 }
@@ -97,10 +97,10 @@ test("a mention links only an implementer, and reads, subagents, other sessions 
   });
 });
 
-test("while the planning task is open a ui-designer dispatch gets the triage notice only", async () => {
+test("while the planning task is open a designer dispatch gets the triage notice only", async () => {
   await withGoal([{ id: "triage-plan", title: "Triage", requiredEvidence: ["planArtifact", "triageDecision"] }, ...tasks], async (root) => {
     const notice = await dispatch(root, { name: "card" });
-    assert.match(notice, /still triage-plan \(planning\), but a ui-designer was dispatched/);
+    assert.match(notice, /still triage-plan \(planning\), but a designer was dispatched/);
     assert.doesNotMatch(notice, /dispatched for card/);
     assert.equal(await dispatch(root, { name: "docs" }), "");
   });

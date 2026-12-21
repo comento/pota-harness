@@ -371,7 +371,7 @@ export function reduceAgents(prev, event) {
 }
 
 const READ_ONLY_AGENT = /(^|:)(explorer|explore|plan|claude-code-guide|web-fetch)$/i;
-const IMPLEMENTER_AGENT = /(^|:)(worker|ui-designer)$/i;
+const IMPLEMENTER_AGENT = /(^|:)(worker|(ui-)?designer)$/i;
 const readsOnly = (agent) => READ_ONLY_AGENT.test(agent.type ?? "");
 const implementer = (agent) => IMPLEMENTER_AGENT.test(agent.type ?? "");
 const endOf = (agent) => agent.endedAt ?? agent.activityAt;

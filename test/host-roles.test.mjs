@@ -7,7 +7,7 @@ import { AGY_ALLOW_RULE } from "../scripts/pota-agy-delegation.mjs";
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const read = (path) => readFileSync(join(root, path), "utf8");
-const names = ["explorer", "ui-designer", "worker"];
+const names = ["explorer", "designer", "worker"];
 const split = (text) => {
   const match = text.match(/^---\n([\s\S]*?)\n---\n([\s\S]*)$/);
   assert.ok(match, "frontmatter present");
@@ -26,7 +26,7 @@ test("each role body is byte-identical across the Claude, Antigravity, and role-
 test("Antigravity agents use the array-tools frontmatter with no model", () => {
   const tools = {
     explorer: "[read_file, run_command]",
-    "ui-designer": "[read_file, edit_file, write_file, run_command]",
+    "designer": "[read_file, edit_file, write_file, run_command, generate_image]",
     worker: "[read_file, edit_file, write_file, run_command]",
   };
   for (const name of names) {
@@ -40,7 +40,7 @@ test("Antigravity agents use the array-tools frontmatter with no model", () => {
 
 test("manifests keep Claude agents under claude/agents and Codex without an agents key", () => {
   const claude = JSON.parse(read(".claude-plugin/plugin.json"));
-  assert.deepEqual(claude.agents, ["./claude/agents/explorer.md", "./claude/agents/ui-designer.md", "./claude/agents/worker.md"]);
+  assert.deepEqual(claude.agents, ["./claude/agents/explorer.md", "./claude/agents/designer.md", "./claude/agents/worker.md"]);
   const codex = JSON.parse(read(".codex-plugin/plugin.json"));
   assert.equal("agents" in codex, false);
 });
@@ -51,7 +51,7 @@ test("both delegation files describe per-host role definitions with the same bul
     const text = read(path);
     for (const needle of [
       "pota://skills/pota-work/roles/explorer.md",
-      "pota://skills/pota-work/roles/ui-designer.md",
+      "pota://skills/pota-work/roles/designer.md",
       "pota://skills/pota-work/roles/worker.md",
       "invoke_subagent",
       "~/.codex/agents",
@@ -66,11 +66,11 @@ test("both delegation files describe per-host role definitions with the same bul
 });
 
 test("skills/pota-work/roles holds only the three role files", () => {
-  assert.deepEqual(readdirSync(join(root, "skills/pota-work/roles")).sort(), ["explorer.md", "ui-designer.md", "worker.md"]);
-  assert.ok(existsSync(join(root, "agents/explorer.md")) && existsSync(join(root, "agents/ui-designer.md")) && existsSync(join(root, "agents/worker.md")));
+  assert.deepEqual(readdirSync(join(root, "skills/pota-work/roles")).sort(), ["designer.md", "explorer.md", "worker.md"]);
+  assert.ok(existsSync(join(root, "agents/explorer.md")) && existsSync(join(root, "agents/designer.md")) && existsSync(join(root, "agents/worker.md")));
 });
 
-const roleText = read("skills/pota-work/roles/ui-designer.md");
+const roleText = read("skills/pota-work/roles/designer.md");
 const agyCommand = roleText.match(/```sh\n(agy -p .*)\n```/)?.[1];
 
 test("the agy command limits the shell to listing files and never skips permissions", () => {
@@ -95,7 +95,7 @@ test("the agy command limits the shell to listing files and never skips permissi
   for (const command of ["ls", "ls src", "git ls-files"]) assert.equal(denied(command), false, command);
 });
 
-test("ui-designer judges an agy run by its output and diff, not by exit code 0", () => {
+test("designer judges an agy run by its output and diff, not by exit code 0", () => {
   const failure = roleText.split("\n").find((line) => line.startsWith("5. "));
   for (const needle of ["Exit code 0", '"status": "SUCCESS"', "do not prove success", "`response` is empty", "`denied_actions`", "`auto-denied`", "`no output produced`", "`writeScope` has no new change"]) {
     assert.ok(failure.includes(needle), needle);
@@ -109,12 +109,26 @@ test("ui-designer judges an agy run by its output and diff, not by exit code 0",
   assert.match(roleText, /contains only this command, starting with `agy -p`/);
 });
 
+test("designer makes bitmaps through agy's image generator and never substitutes them", () => {
+  const section = roleText.slice(roleText.indexOf("Bitmap images:\n"), roleText.indexOf("When `agy` does not finish:"));
+  for (const needle of ["`image-generator` subagent", "`IMAGE: <absolute path>`", "Copy only that file into `writeScope`", "alpha channel", "`GenerateImage`", "Do not continue that conversation without subagents", "Never edit the user's hooks", "Never substitute an SVG, a placeholder, or a downloaded file", "for any reason", "Do not report a missing bitmap as `ESCALATE:`", "`Image needed: <target path> | <image prompt> | <original message>`"]) {
+    assert.ok(section.includes(needle), needle);
+  }
+  assert.match(roleText, /For work other than a bitmap image, if `denied_actions` names only `Subagent`/);
+  assert.match(roleText, /`heavy-design`\) is software architecture and never belongs to it/);
+  for (const path of ["skills/pota-plan/delegation.md", "skills/pota-work/delegation.md"]) {
+    const bullet = read(path).split("\n").find((line) => line.startsWith("- Use `designer` for visual design"));
+    assert.match(bullet, /never takes a `kind: "design"` task/, path);
+    assert.match(bullet, /reports `Image needed:`, do not re-dispatch it one tier up/, path);
+  }
+});
+
 test("both delegation files check agy once and pass the result on with the same bullet", () => {
   const bullets = ["skills/pota-plan/delegation.md", "skills/pota-work/delegation.md"]
     .map((path) => read(path).split("\n").find((line) => line.startsWith("- Check `agy` once per session")));
   assert.ok(bullets[0]);
   assert.equal(bullets[0], bullets[1]);
-  for (const needle of ["send the first `ui-designer` alone", "AGY: available", "AGY: unavailable (<who refused>: <reason>)", "pota agy status", "pota agy allow", "pota agy decline", "explicit yes", "PreToolUse", "Google Gemini"]) {
+  for (const needle of ["send the first `designer` alone", "AGY: available", "AGY: unavailable (<who refused>: <reason>)", "pota agy status", "pota agy allow", "pota agy decline", "explicit yes", "PreToolUse", "Google Gemini"]) {
     assert.ok(bullets[0].includes(needle), needle);
   }
 });
