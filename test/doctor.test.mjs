@@ -198,7 +198,7 @@ test("doctor reports whether Claude Code is set up for agy delegation without af
       assert.equal(line(formatDoctor(result), "agy-delegation:"), `agy-delegation: ${result.agyDelegation}`);
       return result.agyDelegation;
     };
-    assert.equal(await run(), "agy not found on PATH (ui-designer uses the host model)");
+    assert.equal(await run(), "agy not found on PATH (designer uses the host model)");
 
     await writeFile(join(bin, process.platform === "win32" ? "agy.cmd" : "agy"), "", { mode: 0o755 });
     assert.match(await run(), /^agy found; not set up for Claude Code.*Google Gemini\)$/);

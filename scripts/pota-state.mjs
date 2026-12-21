@@ -323,7 +323,7 @@ function isPlanningPath(filePath, planId, goalRoot) {
 // The agent types that implement a task; general-purpose agents also review and look things up.
 function implementerType(payload) {
   const type = payload?.tool_input?.subagent_type;
-  return typeof type === "string" ? type.trim().match(/(?:^|:)(worker|ui-designer)$/i)?.[1].toLowerCase() ?? null : null;
+  return typeof type === "string" ? type.trim().match(/(?:^|:)(worker|(?:ui-)?designer)$/i)?.[1].toLowerCase() ?? null : null;
 }
 
 // What in this tool call is implementation rather than planning: an implementer dispatch or an edit outside plan and

@@ -69,7 +69,7 @@ Para atualizar manualmente, rode o mesmo comando de novo (quando instalado, o au
 | --- | --- | --- | --- |
 | Skills | `/pota:pota-consult`, `/pota:pota-plan`, `/pota:pota-work`, `/pota:pota-review`, `/pota:pota-memory` | `$pota-consult`, `$pota-plan`, `$pota-work`, `$pota-review`, `$pota-memory`, `$pota-dag` | `/pota-consult`, `/pota-plan`, `/pota-work`, `/pota-review`, `/pota-memory`, `/pota-dag` |
 | Hooks | SessionStart, UserPromptSubmit, PreToolUse, PostToolUse, PostToolUseFailure, Stop, SubagentStop | SessionStart, UserPromptSubmit, PostToolUse, Stop, SubagentStop (após aprovação em `/hooks`) | SessionStart, PreInvocation (contexto do prompt), PostToolUse, Stop; sem SubagentStop |
-| Agents `explorer`, `ui-designer`, `worker` | sim (plugin agents `pota:explorer`, `pota:ui-designer`, `pota:worker`) | arquivos de papel (`skills/pota-work/roles/`) que o orchestrator coloca no início do prompt de dispatch, pois um plugin do Codex nao pode registrar agents | sim (`agents/` no plugin) |
+| Agents `explorer`, `designer`, `worker` | sim (plugin agents `pota:explorer`, `pota:designer`, `pota:worker`) | arquivos de papel (`skills/pota-work/roles/`) que o orchestrator coloca no início do prompt de dispatch, pois um plugin do Codex nao pode registrar agents | sim (`agents/` no plugin) |
 | Painel DAG | painel mod, aberto com o comando mod `/dag` | MCP App (servidor `pota-dag`), aberta com `$pota-dag` | MCP App (servidor `pota-dag`), aberta com `/pota-dag` |
 
 Os nomes de agent de `invoke_subagent` no Antigravity e a abordagem de arquivos de papel do Codex ainda nao foram executados numa sessao real; so se verificou que `agy plugin validate` processa os três agents.
@@ -192,7 +192,7 @@ Para economizar tokens, crie primeiro um test contract com requisitos, invariant
 Abaixo, `pota <command>` significa `node "<pluginRoot>/scripts/pota.mjs" <command>`, com o caminho da linha `Pota CLI:` do início de sessão (veja [Running the Pota CLI](#running-the-pota-cli)).
 
 - `pota doctor [--json]`: diagnóstico somente leitura desta cópia do plugin e de `~/.pota`: versão, `pluginRoot`, Node.js (18 ou mais recente), se `POTA_HOME` aceita escrita, se as quatro superfícies de versão desta cópia coincidem, arquivos obrigatórios, a instalação 1.x (`none`, `present <version>` ou `blocked <reason>`), o último relatório de remoção por host com os caminhos mantidos e os comandos manuais, e as linhas de estado não bloqueantes `agy-delegation:`, `plugin-auto-update:` e `comment-checker:`. Nunca compara as cópias de outros hosts. Exit 1 quando uma verificação falha, 2 para erro de uso.
-- `pota agy status|allow|decline`: mostra ou registra se o `ui-designer` pode enviar trabalho de UI ao Google Gemini pelo `agy` no Claude Code ([detalhes](#gemini-delegation-from-claude-code)).
+- `pota agy status|allow|decline`: mostra ou registra se o `designer` pode enviar trabalho de design ao Google Gemini pelo `agy` no Claude Code ([detalhes](#gemini-delegation-from-claude-code)).
 - `pota migrate status|run [--host claude|codex|antigravity] [--all] [--dry-run] [--json]`: roda manualmente a remoção da instalação 1.x. `status` mostra o que uma execução faria e os últimos relatórios; `run` precisa de `--host <host>` ou `--all` (todos os hosts, inclusive os que ainda não têm o plugin), e `--dry-run` mostra o plano sem mudar nada. Exit 1 quando a remoção é recusada, 2 para erro de uso.
 - `pota toolcheck`: detecta repository stacks e verifica required tools; apenas um installer suportado e aprovado e executado, caso contrario `installer-unavailable`.
 - `pota cleanup --root <repo>`: por padrao relata em modo read-only residuos legacy `.pota` locais do projeto. `--yes` migra/reconcilia valid active state para o user-home store, remove apenas residuos conhecidos de state/lock/tool, preserva arquivos desconhecidos e remove o diretorio somente quando vazio.
@@ -286,7 +286,7 @@ As instrucoes reutilizaveis do Pota sao escritas em English para global use. Use
 ## Delegation
 
 - `explorer`: lida com read-only codebase discovery, impact analysis, pattern searches e read-only verification quando disponivel.
-- `ui-designer`: lida com rascunhos de UI frontend, layouts, marcação, CSS/estilos, tokens de design e componentes de apresentação simples sem alterar a lógica de negócio ou contratos de API/estado (roda nativamente no Gemini no Antigravity; no Claude Code/Codex delega ao Gemini pela CLI `agy`, com fallback para o modelo atual do host quando o `agy` não consegue terminar).
+- `designer`: cuida do design visual: rascunhos de UI frontend, layouts, marcação, CSS/estilos, tokens de design, componentes de apresentação simples, ícones e ilustrações SVG, personagens, animações e imagens bitmap, sem alterar a lógica de negócio ou contratos de API/estado (roda nativamente no Gemini no Antigravity; no Claude Code/Codex delega ao Gemini pela CLI `agy`, com fallback para o modelo atual do host quando o `agy` não consegue terminar).
 - `worker`: lida com bounded implementation ou verification tasks com file ownership claro.
 - Main session: mantem urgent blocking work local quando o proximo passo depende imediatamente do resultado.
 
@@ -294,9 +294,11 @@ Todo delegation prompt usa seis sections: TASK, EXPECTED OUTCOME, REQUIRED TOOLS
 
 ### Gemini Delegation From Claude Code
 
-No Claude Code, o `ui-designer` executa `agy -p` para que o Gemini edite arquivos de UI. **O prompt da tarefa e os arquivos do repositório que o `agy` lê são enviados ao Google Gemini.** O Pota não pode conceder essa permissão por você e nunca altera suas configurações sem sua aprovação explícita. Sem uma configuração, o auto mode pode recusar a chamada (`[Unsanctioned Communication]`); nesse caso, o `ui-designer` faz o trabalho com o modelo do host e informa a recusa. O `pota doctor` mostra se há uma configuração (`agy-delegation:`).
+No Claude Code, o `designer` executa `agy -p` para que o Gemini edite arquivos de UI e crie gráficos. **O prompt da tarefa e os arquivos do repositório que o `agy` lê são enviados ao Google Gemini.** O Pota não pode conceder essa permissão por você e nunca altera suas configurações sem sua aprovação explícita. Sem uma configuração, o auto mode pode recusar a chamada (`[Unsanctioned Communication]`); nesse caso, o `designer` faz o trabalho com o modelo do host e informa a recusa. O `pota doctor` mostra se há uma configuração (`agy-delegation:`).
 
-Se o `agy` estiver instalado e você ainda não tiver decidido, o Pota pergunta uma vez, logo antes da primeira chamada ao `ui-designer`. Se você aceitar, `pota agy allow` adiciona a frase de `autoMode.allow` abaixo a `~/.claude/settings.json` e mantém o restante como está. Se recusar, `pota agy decline` registra isso em `~/.pota/agy-delegation.json`; o Pota não pergunta de novo e o modelo do host faz o trabalho. No auto mode, o Claude não pode ampliar as próprias permissões, então o Pota mostra o comando `allow` para você executar. `pota agy status` mostra a escolha atual, e você pode executar os dois comandos quando quiser. `pota agy decline` interrompe a delegação, mas mantém a frase nas suas configurações.
+Se o `agy` estiver instalado e você ainda não tiver decidido, o Pota pergunta uma vez, logo antes da primeira chamada ao `designer`. Se você aceitar, `pota agy allow` adiciona a frase de `autoMode.allow` abaixo a `~/.claude/settings.json` e mantém o restante como está. Se recusar, `pota agy decline` registra isso em `~/.pota/agy-delegation.json`; o Pota não pergunta de novo e o modelo do host faz o trabalho. No auto mode, o Claude não pode ampliar as próprias permissões, então o Pota mostra o comando `allow` para você executar. `pota agy status` mostra a escolha atual, e você pode executar os dois comandos quando quiser. `pota agy decline` interrompe a delegação, mas mantém a frase nas suas configurações. Se você permitiu a delegação antes da versão 2.18.0, essa frase cobre apenas edições de UI. O Pota pergunta mais uma vez, e `pota agy allow` a substitui pela frase abaixo.
+
+As imagens bitmap vêm do gerador de imagens do Antigravity. Se um hook global do `agy` responder `ask` a cada chamada de ferramenta, o `agy -p` recusa a geração de imagens, e o modelo do host não consegue criar bitmaps. Nesse caso, o `designer` informa `Image needed:` com o prompt em vez de entregar outra coisa, e você pode criar a imagem no Antigravity.
 
 Para o auto mode, adicione isto a `~/.claude/settings.json`. O Claude Code ignora `autoMode` nas configurações do projeto. O classifier continua verificando cada chamada:
 
@@ -305,7 +307,7 @@ Para o auto mode, adicione isto a `~/.claude/settings.json`. O Claude Code ignor
   "autoMode": {
     "allow": [
       "$defaults",
-      "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
+      "Delegating design work (UI edits, graphics, and image generation) in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`."
     ]
   }
 }

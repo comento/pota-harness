@@ -5,7 +5,7 @@ import { lstatSync, readFileSync, readdirSync, statSync } from "node:fs";
 import { chmod, mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
-import { AGY_ALLOW_RULE, agyDelegation, agyDispatchBlock } from "../scripts/pota-agy-delegation.mjs";
+import { AGY_ALLOW_RULE, AGY_UI_ONLY_RULE, agyDelegation, agyDispatchBlock } from "../scripts/pota-agy-delegation.mjs";
 import { runStateResult } from "../scripts/pota-state.mjs";
 
 const windows = process.platform === "win32";
@@ -28,7 +28,7 @@ async function withHome(operation) {
   }
 }
 
-const dispatch = (prompt = "TASK: card", type = "pota:ui-designer") => ({ tool_name: "Agent", tool_input: { subagent_type: type, prompt } });
+const dispatch = (prompt = "TASK: card", type = "pota:designer") => ({ tool_name: "Agent", tool_input: { subagent_type: type, prompt } });
 
 test("allow adds only the README sentence and keeps every other value, the order, the indentation, and the file mode", async () => {
   await withHome(async ({ pota, settings, status, claude }) => {
@@ -126,7 +126,7 @@ test("status needs a rule that covers agy -p, and usage errors exit 2", async ()
   });
 });
 
-test("the hook stops a ui-designer dispatch until the user has decided, and only that", async () => {
+test("the hook stops a designer dispatch until the user has decided, and only that", async () => {
   await withHome(async ({ env, project, pota, bin }) => {
     const block = (payload) => agyDispatchBlock(payload, { env, cwd: project });
     const reason = block(dispatch());
@@ -142,9 +142,9 @@ test("the hook stops a ui-designer dispatch until the user has decided, and only
     for (const prompt of ["CONTEXT: AGY: available\nMUST DO: if refused, write 'AGY: unavailable' in the report", "AGY: available\nAGY: unavailable (x)"]) {
       assert.ok(block(dispatch(prompt)), prompt);
     }
-    for (const type of ["pota:ui_designer", "Pota:UI Designer", "pota:uidesigner"]) assert.ok(block(dispatch("x", type)), type);
-    for (const type of ["pota:worker", "ui-designer", "other:ui-designer", undefined]) assert.equal(block(dispatch("x", type ?? null)), null, String(type));
-    for (const payload of [undefined, {}, { tool_name: "Bash", tool_input: { subagent_type: "pota:ui-designer" } }]) assert.equal(block(payload), null);
+    for (const type of ["Pota:Designer", "pota:ui-designer", "pota:ui_designer", "Pota:UI Designer", "pota:uidesigner"]) assert.ok(block(dispatch("x", type)), type);
+    for (const type of ["pota:worker", "designer", "other:designer", "pota:web-designer", undefined]) assert.equal(block(dispatch("x", type ?? null)), null, String(type));
+    for (const payload of [undefined, {}, { tool_name: "Bash", tool_input: { subagent_type: "pota:designer" } }]) assert.equal(block(payload), null);
 
     pota("decline");
     assert.match(block(dispatch()), /declined.*AGY: unavailable \(declined by the user\).*Do not ask again/s);
@@ -158,9 +158,24 @@ test("the hook stops a ui-designer dispatch until the user has decided, and only
   });
 });
 
-test("the agy call itself is stopped inside ui-designer, whatever dispatched it", async () => {
+test("an approval from before 2.18.0 covers UI edits only: the user is asked again and allow replaces the sentence", async () => {
+  await withHome(async ({ env, project, pota, settings, status }) => {
+    assert.equal(AGY_UI_ONLY_RULE, "Delegating UI edits in the working repository to Google Gemini with `agy -p` in `--mode accept-edits` is routine and approved. This does not cover files holding credentials, keys, or personal data, or `--dangerously-skip-permissions`.");
+    await writeFile(settings, JSON.stringify({ autoMode: { allow: ["first", AGY_UI_ONLY_RULE, "last"] } }));
+    assert.equal(status(), "ask");
+    assert.match(pota("status").stdout, /approved for UI edits only/);
+    assert.match(agyDispatchBlock(dispatch(), { env, cwd: project }), /the user has approved UI edits only\. Nothing was dispatched/);
+    assert.equal(pota("allow").status, 0);
+    assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")).autoMode.allow, ["first", AGY_ALLOW_RULE, "last"]);
+    assert.equal(status(), "allowed");
+    await writeFile(settings, JSON.stringify({ permissions: { allow: ["Bash(agy -p *)"] }, autoMode: { allow: [AGY_UI_ONLY_RULE] } }));
+    assert.equal(status(), "allowed", "a rule for the command itself has no such limit");
+  });
+});
+
+test("the agy call itself is stopped inside designer, whatever dispatched it", async () => {
   await withHome(async ({ env, project, pota, bin }) => {
-    const call = (command = "agy -p 'x' --mode accept-edits", agent_type = "pota:ui-designer") => agyDispatchBlock({ tool_name: "Bash", agent_type, tool_input: { command } }, { env, cwd: project });
+    const call = (command = "agy -p 'x' --mode accept-edits", agent_type = "pota:designer") => agyDispatchBlock({ tool_name: "Bash", agent_type, tool_input: { command } }, { env, cwd: project });
     assert.match(call(), /has not approved.*Nothing was sent.*host's model/);
     assert.equal(call("agy models"), null);
     assert.equal(call("agy -p x", "pota:worker"), null);

@@ -6,7 +6,7 @@ import { resolve } from "node:path";
 const root = resolve(".");
 const read = (path) => readFile(resolve(root, path), "utf8");
 
-const expectedAgentNames = ["explorer", "ui-designer", "worker"];
+const expectedAgentNames = ["designer", "explorer", "worker"];
 const expectedSkillNames = ["pota-consult", "pota-dag", "pota-memory", "pota-plan", "pota-review", "pota-work"];
 
 test("the retired shell state runtime stays deleted", async () => {
