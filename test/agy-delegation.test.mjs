@@ -65,6 +65,22 @@ test("allow creates missing settings and appends to the user's own list without 
   });
 });
 
+test("a refusal stays when allow cannot write the settings", { skip: windows || process.getuid?.() === 0 }, async () => {
+  await withHome(async ({ pota, claude, settings, status }) => {
+    await writeFile(settings, "{}");
+    assert.equal(pota("decline").status, 0);
+    await chmod(claude, 0o500);
+    try {
+      assert.equal(pota("allow").status, 1);
+      assert.equal(status(), "declined");
+    } finally {
+      await chmod(claude, 0o700);
+    }
+    assert.equal(pota("allow").status, 0);
+    assert.equal(status(), "allowed");
+  });
+});
+
 test("allow leaves settings it cannot read safely untouched", async () => {
   await withHome(async ({ pota, settings, status }) => {
     for (const text of ["{ // comment\n}", '{"a": 12345678901234567890}', '{"a": {"x": 1}, "a": 2}', '{"b": 1, "7": 2}', "[]", '{"autoMode": []}', '{"autoMode": null}', '{"autoMode": {"allow": "agy"}}']) {
