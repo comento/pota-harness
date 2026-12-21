@@ -164,7 +164,7 @@ test("an approval from before 2.18.0 covers UI edits only: the user is asked aga
     await writeFile(settings, JSON.stringify({ autoMode: { allow: ["first", AGY_UI_ONLY_RULE, "last"] } }));
     assert.equal(status(), "ask");
     assert.match(pota("status").stdout, /approved for UI edits only/);
-    assert.match(agyDispatchBlock(dispatch(), { env, cwd: project }), /the user has approved UI edits only\. Nothing was dispatched/);
+    assert.match(agyDispatchBlock(dispatch(), { env, cwd: project }), /the user has approved UI edits only\. Nothing was dispatched[\s\S]*except bitmap images, which it cannot make/);
     assert.equal(pota("allow").status, 0);
     assert.deepEqual(JSON.parse(readFileSync(settings, "utf8")).autoMode.allow, ["first", AGY_ALLOW_RULE, "last"]);
     assert.equal(status(), "allowed");
