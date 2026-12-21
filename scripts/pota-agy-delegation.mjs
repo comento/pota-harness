@@ -68,12 +68,13 @@ export function allowAgyDelegation(env = process.env) {
   const rules = autoMode.allow === undefined ? ["$defaults"] : autoMode.allow;
   if (!Array.isArray(rules)) throw new Error(`${path}: "autoMode.allow" is not a list; nothing was changed`);
   const added = !rules.includes(AGY_ALLOW_RULE);
-  rmSync(join(potaHome(env), AGY_DECLINE_FILE), { force: true });
   if (added) {
     const allow = !rules.includes(AGY_UI_ONLY_RULE) ? [...rules, AGY_ALLOW_RULE] : rules.map((rule) => (rule === AGY_UI_ONLY_RULE ? AGY_ALLOW_RULE : rule));
     settings.autoMode = { ...autoMode, allow };
     replaceSettings(path, before, settings);
   }
+  // Only after the settings are written: a failed write must not turn a refusal into an open question.
+  rmSync(join(potaHome(env), AGY_DECLINE_FILE), { force: true });
   return { path, added };
 }
 
