@@ -6,7 +6,7 @@ import {
   goalStatePath, readGoalState, readGoalStateUnlocked, readMainModelRecord, withGoalStateLock, writeGoalStateUnlocked,
 } from "./pota-goal-state.mjs";
 import {
-  MODEL_TIER_BY_HOST, classifyModel, effectiveModel, effectiveTier, isAtOrAboveTier, modelsAtOrAbove, validCeiling,
+  MODEL_TIER_BY_HOST, classifyModel, designTier, effectiveModel, effectiveTier, isAtOrAboveTier, modelsAtOrAbove, validCeiling,
 } from "./pota-model-tier.mjs";
 import { planHasCompletedDesign, recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
 import {
@@ -300,10 +300,10 @@ function ensureHeavyEffortApplied(task) {
   throw new Error(`Heavy task ${task.id} assigned to ${task.assignedAgentId} has no applied effort (effort ${task.effort ?? "none"}, source ${source ?? "none"}); record goal assign ${task.id} --effort <low|medium|high|xhigh|max> --effort-source host-option, or complete with --allow-inherited-effort <reason>`);
 }
 
-// A kind "design" task must record the strongest-tier model it was dispatched with (host-option); under a model
-// ceiling the ceiling tier's model or any higher one passes. Any other assigned Heavy task needs a completed design task
-// in the goal, or a plan whose "Design source" names a plan this repository completed with a design task. Tasks that
-// must finish before the design are exempt. A designWaiver reason bypasses both; Light and unassigned tasks are not checked.
+// A kind "design" task must record the model it was dispatched with (host-option), at the host's design tier or above;
+// under a model ceiling the ceiling tier's model or any higher one passes. Any other assigned Heavy task needs a
+// completed design task in the goal, or a plan whose "Design source" names a plan this repository completed with a
+// design task. Tasks that must finish before the design are exempt. A designWaiver reason bypasses both; Light and unassigned tasks are not checked.
 async function ensureHeavyDesignRecorded(state, task, { root, ceiling = null }) {
   if (task.designWaiver) return;
   if (task.kind === "design") {
@@ -313,14 +313,13 @@ async function ensureHeavyDesignRecorded(state, task, { root, ceiling = null }) 
     if (!(task.model && task.modelSource === "host-option")) {
       throw new Error(`Design task ${task.id} has no recorded design model (model ${task.model ?? "none"}, source ${task.modelSource ?? "none"}); dispatch it to ${target} and record goal assign ${task.id} --model <value> --model-source host-option, or complete with --allow-no-design-model <reason>`);
     }
-    const floor = effectiveTier("strongest", ceiling);
-    const expected = [...new Set(hosts.flatMap((host) => modelsAtOrAbove(host, floor)))];
+    const expected = [...new Set(hosts.flatMap((host) => modelsAtOrAbove(host, designTier(host, ceiling))))];
     if (expected.includes(task.model)) return;
     if (hosts.includes("antigravity")) {
       const classified = classifyModel(task.model, "antigravity");
-      if (classified && isAtOrAboveTier(classified.tier, floor)) return;
+      if (classified && isAtOrAboveTier(classified.tier, designTier("antigravity", ceiling))) return;
     }
-    throw new Error(`Design task ${task.id} recorded model ${task.model}, expected ${expected.join(" | ")}${task.modelHost ? ` for host ${task.modelHost}` : ""}${ceilingNote(ceiling)}; dispatch it to ${target} and record goal assign ${task.id} --model <value> --model-source host-option, or complete with --allow-no-design-model <reason>${ceilingHint(ceiling === "stronger" ? "balanced" : "stronger|balanced", ceiling)}`);
+    throw new Error(`Design task ${task.id} recorded model ${task.model}, expected ${expected.join(" | ")}${task.modelHost ? ` for host ${task.modelHost}` : ""}${ceilingNote(ceiling)}; dispatch it to ${target} and record goal assign ${task.id} --model <value> --model-source host-option, or complete with --allow-no-design-model <reason>${ceilingHint(hosts.every((host) => designTier(host, ceiling) === "stronger") ? "balanced" : "stronger|balanced", ceiling)}`);
   }
   if (task.route !== "heavy" || !task.assignedAgentId) return;
   if (state.tasks.some((item) => item.kind === "design" && item.status === "completed")) return;
@@ -348,11 +347,9 @@ function precedesDesign(tasks, task) {
 
 const ceilingNote = (ceiling) => (ceiling ? ` (model ceiling ${ceiling})` : "");
 
-// Under a ceiling the dispatch target is the ceiling tier's model, the first expected value for each host; without one
-// the wording stays "the strongest tier".
+// The dispatch target is each host's design-tier model, lowered to the ceiling tier's model under a ceiling.
 function designTarget(hosts, ceiling) {
-  if (!validCeiling(ceiling)) return "the strongest tier";
-  return [...new Set(hosts.map((host) => effectiveModel(host, "strongest", ceiling)).filter(Boolean))].join(" | ");
+  return [...new Set(hosts.map((host) => effectiveModel(host, designTier(host), ceiling)).filter(Boolean))].join(" | ");
 }
 
 // Gate errors point an account that cannot use the expected model to the user's ceiling setting; a balanced ceiling

@@ -533,13 +533,15 @@ async function withTempRoot(work) {
 
 const designGateError = /Design task design recorded model .* expected .*fable.*gpt-6-astra.*pro.*--allow-no-design-model <reason>/;
 
+const designValues = (host) => (host === "claude-code" ? "opus \\| fable" : STRONGEST_MODEL_BY_HOST[host]);
+
 async function completeDesign(root) {
   await recordTaskEvidence(root, "design");
   return setTaskStatus({ root, taskId: "design", status: "completed" });
 }
 
-test("a design task without a declared host must use one of the strongest values", async () => {
-  for (const model of ["fable", "gpt-6-astra", "pro"]) {
+test("a design task without a declared host must use one of the hosts' design values", async () => {
+  for (const model of ["opus", "fable", "gpt-6-astra", "pro"]) {
     await withTempRoot(async (root) => {
       await startDesignGoal(root);
       await assignTask({ root, taskId: "design", kind: "design", model });
@@ -548,7 +550,7 @@ test("a design task without a declared host must use one of the strongest values
   }
   await withTempRoot(async (root) => {
     await startDesignGoal(root);
-    await assignTask({ root, taskId: "design", kind: "design", model: "opus" });
+    await assignTask({ root, taskId: "design", kind: "design", model: "sonnet" });
     await recordTaskEvidence(root, "design");
     await assert.rejects(setTaskStatus({ root, taskId: "design", status: "completed" }), designGateError);
     assert.equal(task(await readGoalState({ root }), "design").status, "active");
@@ -557,15 +559,15 @@ test("a design task without a declared host must use one of the strongest values
   });
   await withTempRoot(async (root) => {
     await startDesignGoal(root);
-    await assignTask({ root, taskId: "design", kind: "design", model: "opus", designWaiver: "assign-time waiver" });
+    await assignTask({ root, taskId: "design", kind: "design", model: "sonnet", designWaiver: "assign-time waiver" });
     assert.equal(task(await completeDesign(root), "design").status, "completed");
   });
 });
 
-test("a design task with a declared host must use that host's strongest value", async () => {
+test("a design task with a declared host must use that host's design value", async () => {
   for (const [modelHost, model, ok] of [
-    ["claude-code", "fable", true], ["claude-code", "pro", false], ["claude-code", "opus", false],
-    ["codex", "gpt-6-astra", true], ["codex", "fable", false],
+    ["claude-code", "fable", true], ["claude-code", "opus", true], ["claude-code", "pro", false], ["claude-code", "sonnet", false],
+    ["codex", "gpt-6-astra", true], ["codex", "gpt-6-sol", false], ["codex", "fable", false],
     ["antigravity", "pro", true],
   ]) {
     await withTempRoot(async (root) => {
@@ -576,7 +578,7 @@ test("a design task with a declared host must use that host's strongest value", 
         await recordTaskEvidence(root, "design");
         await assert.rejects(
           setTaskStatus({ root, taskId: "design", status: "completed" }),
-          new RegExp(`Design task design recorded model ${model}, expected ${STRONGEST_MODEL_BY_HOST[modelHost]} for host ${modelHost}.*--allow-no-design-model <reason>`),
+          new RegExp(`Design task design recorded model ${model}, expected ${designValues(modelHost)} for host ${modelHost}.*--allow-no-design-model <reason>`),
           `${modelHost} ${model}`,
         );
       }
@@ -688,7 +690,7 @@ test("Antigravity real model IDs integrate with the design gate without affectin
       } else {
         await recordTaskEvidence(root, "design");
         const pattern = modelHost
-          ? new RegExp(`Design task design recorded model ${model}, expected ${STRONGEST_MODEL_BY_HOST[modelHost]} for host ${modelHost}.*--allow-no-design-model <reason>`)
+          ? new RegExp(`Design task design recorded model ${model}, expected ${designValues(modelHost)} for host ${modelHost}.*--allow-no-design-model <reason>`)
           : designGateError;
         await assert.rejects(setTaskStatus({ root, taskId: "design", status: "completed" }), pattern, `${modelHost} ${model}`);
       }

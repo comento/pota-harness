@@ -128,7 +128,7 @@ Pota는 task 성격에 따라 task별 model을 네 tier(호스트마다 값 하�
 | fast | 읽기 전용 탐색·요약 | `haiku` | `gpt-6-luna` | `flash_lite` |
 | balanced | Light 구현·일상 검증 | `sonnet` | `gpt-6.1-terra` | `flash` |
 | stronger | 계획·트리아지·Heavy 구현·리뷰·최종 검증 | `opus` | `gpt-6-sol` | `pro` |
-| strongest | Heavy 설계만 | `fable` | `gpt-6-astra` | `pro` |
+| strongest | Heavy 설계만 | `opus`, 5.2보다 새로운 Fable부터 `fable` | `gpt-6-astra` | `pro` |
 
 Antigravity의 기본 위임 도구 `invoke_subagent`는 tier 값만 받고 effort option이 없어서 effort를 `inherited`로 기록합니다. `swarm` 도구가 있으면 선택적으로 구체 model을 effort 접미사와 함께 dispatch할 수 있습니다. Pota는 실제 Antigravity 세션과 `swarm`의 model ID(Gemini, GPT-OSS, Claude 계열)도 같은 네 tier로 분류해 게이트에 씁니다. effort가 적용되지 않은 채(`inherited`, `not-applied`, 없음) 배정된 Heavy task는 `--allow-inherited-effort <reason>`을 주지 않으면 `goal task --status completed`와 `goal finish`로 완료할 수 없습니다. Light 계획·구현·검증은 `medium`, Heavy 계획·검토·구현은 `high`, 최종 검증·검토는 `xhigh`를 요청합니다. Requested는 Pota가 원하는 profile이고 Effective는 dispatch 결과가 확인한 적용값입니다. 새 task/worker dispatch마다 정한 model과 요청 effort를 host option으로 반드시 넘깁니다(Claude Code: Agent `model`/`effort`, `fork` 금지). Effective는 넘긴 값이고, 넘기지 않았으면 `not-applied: <사유>`, host에 option이 없을 때만 `inherited`입니다. Host capability는 노출된 interface 또는 dispatch 응답으로만 판단하고, Pota가 option을 통합/사용하지 않기로 한 선택과 host 미지원은 구분합니다. path가 바뀌면 plan artifact, 저장소 goal task roadmap, native UI plan, effort profile을 함께 동기화하고 완료 profile은 보존하며 미완료 profile은 재계산합니다.
 

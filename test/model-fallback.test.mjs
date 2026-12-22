@@ -154,25 +154,25 @@ test("the gates accept the lowered model while the record is in its gate window,
   const io = (env) => ({ stdout: () => {}, stderr: () => {}, env });
   const prepare = async (root) => {
     await startGoal({
-      root, goal: "Heavy design after a rejected fable dispatch", planId: "docs/plan/fallback.md", evidencePolicy: "declared",
+      root, goal: "Heavy design after a rejected gpt-6-astra dispatch", planId: "docs/plan/fallback.md", evidencePolicy: "declared",
       tasks: [{ id: "design", title: "Heavy design", route: "heavy", kind: "design" }, { id: "light", title: "Light task" }],
     });
-    await assignTask({ root, taskId: "design", kind: "design", model: "opus", modelHost: "claude-code" });
+    await assignTask({ root, taskId: "design", kind: "design", model: "gpt-6-sol", modelHost: "codex" });
     for (const kind of ["moduleAcceptance", "surfaceIntegration"]) await recordReceipt({ root, taskId: "design", kind, command: `verify ${kind}`, exitCode: 0 });
   };
   const complete = (root) => handleGoalCli(["goal", "task", "design", "--status", "completed", "--root", root], io({}));
   await withRoot(async (root, home) => {
     await prepare(root);
-    await assert.rejects(complete(root), /expected fable for host claude-code/, "no record keeps the strict gate");
+    await assert.rejects(complete(root), /expected gpt-6-astra for host codex/, "no record keeps the strict gate");
     // Recorded 10 hours ago: past the dispatch window, inside the gate window.
-    recordModelFallback({ model: "fable", home, now: new Date(Date.now() - 10 * HOUR) });
+    recordModelFallback({ model: "gpt-6-astra", home, now: new Date(Date.now() - 10 * HOUR) });
     await complete(root);
     assert.equal((await readGoalState({ root })).tasks.find((item) => item.id === "design").status, "completed");
   });
   await withRoot(async (root, home) => {
     await prepare(root);
-    recordModelFallback({ model: "fable", home, now: new Date(Date.now() - (GATE_DAYS * 24 + 1) * HOUR) });
-    await assert.rejects(complete(root), /expected fable for host claude-code/, "an old record no longer counts");
+    recordModelFallback({ model: "gpt-6-astra", home, now: new Date(Date.now() - (GATE_DAYS * 24 + 1) * HOUR) });
+    await assert.rejects(complete(root), /expected gpt-6-astra for host codex/, "an old record no longer counts");
   });
 });
 

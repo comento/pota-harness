@@ -9,6 +9,10 @@ export const STRONGEST_MODEL_BY_HOST = Object.freeze(Object.fromEntries(
   Object.entries(MODEL_TIER_BY_HOST).map(([host, row]) => [host, row.strongest]),
 ));
 
+// The lowest tier whose model may run Heavy design. Claude Code uses opus until a Fable newer than 5.2 ships; the CLI
+// cannot see which Fable version the host serves, so its gate accepts opus and fable.
+const DESIGN_TIER_BY_HOST = Object.freeze({ "claude-code": "stronger", codex: "strongest", antigravity: "strongest" });
+
 const MAX_MODEL_LENGTH = 128;
 const HOST_ORDER = Object.keys(MODEL_TIER_BY_HOST);
 
@@ -111,6 +115,10 @@ export function effectiveTier(tier, ceiling = null) {
 
 export function effectiveModel(host, tier, ceiling = null) {
   return MODEL_TIER_BY_HOST[host]?.[effectiveTier(tier, ceiling)] ?? null;
+}
+
+export function designTier(host, ceiling = null) {
+  return effectiveTier(DESIGN_TIER_BY_HOST[host] ?? "strongest", ceiling);
 }
 
 export function isBelowTier(tier, floor) {
