@@ -413,11 +413,11 @@ test("the design gate accepts the ceiling tier's model or higher and still rejec
   for (const modelCeiling of [undefined, null, "turbo", "fast", "strongest"]) {
     await withTempRoot(async (root) => {
       await startDesignGoal(root);
-      await assignTask({ root, taskId: "design", kind: "design", model: "opus", modelHost: "claude-code" });
+      await assignTask({ root, taskId: "design", kind: "design", model: "gpt-6-sol", modelHost: "codex" });
       await recordTaskEvidence(root, "design");
       await assert.rejects(
         setTaskStatus({ root, taskId: "design", status: "completed", ...(modelCeiling === undefined ? {} : { modelCeiling }) }),
-        /recorded model opus, expected fable for host claude-code; dispatch it/,
+        /recorded model gpt-6-sol, expected gpt-6-astra for host codex; dispatch it/,
         String(modelCeiling),
       );
     });
@@ -492,13 +492,15 @@ test("gate errors point to the model ceiling unless it is already balanced", asy
     `\\. If this account cannot use that model, have the user set a model ceiling \\(POTA_MODEL_CEILING=${options.replace("|", "\\|")}, `
     + "or \"modelCeiling\" in ~/\\.pota/config\\.json\\); never set it yourself\\. See delegation\\.md \"Model Ceiling\"$",
   );
-  const designError = async (modelCeiling, model) => withTempRoot(async (root) => {
+  const designError = async (modelCeiling, model, modelHost = "claude-code") => withTempRoot(async (root) => {
     await startDesignGoal(root);
-    await assignTask({ root, taskId: "design", kind: "design", model, modelHost: "claude-code" });
+    await assignTask({ root, taskId: "design", kind: "design", model, modelHost });
     await recordTaskEvidence(root, "design");
     return setTaskStatus({ root, taskId: "design", status: "completed", modelCeiling }).then(() => null, (error) => error.message);
   });
-  assert.match(await designError(null, "opus"), hint("stronger|balanced"));
+  assert.match(await designError(null, "gpt-6-sol", "codex"), hint("stronger|balanced"));
+  // Claude Code design already starts at the stronger tier, so only a balanced ceiling lowers it.
+  assert.match(await designError(null, "sonnet"), hint("balanced"));
   assert.match(await designError("stronger", "sonnet"), hint("balanced"));
   const balancedDesign = await designError("balanced", "haiku");
   assert.match(balancedDesign, /expected sonnet \| opus \| fable for host claude-code \(model ceiling balanced\)/);
@@ -550,9 +552,13 @@ test("design gate errors under a ceiling name the ceiling tier's model as the di
     assert.ok(message.includes(target), `${modelCeiling} ${JSON.stringify(assignment)}: ${message}`);
     assert.doesNotMatch(message, /strongest tier/, `${modelCeiling} ${JSON.stringify(assignment)}`);
   }
-  // Without a ceiling both messages keep the strongest-tier wording.
-  for (const assignment of [{ model: "opus", modelHost: "claude-code" }, null]) {
-    assert.ok((await designError(null, assignment)).includes("; dispatch it to the strongest tier and record goal assign design"));
+  // Without a ceiling the target is each host's design model.
+  for (const [assignment, target] of [
+    [{ model: "sonnet", modelHost: "claude-code" }, "opus"],
+    [{ model: "gpt-6-sol", modelHost: "codex" }, "gpt-6-astra"],
+    [null, "opus | gpt-6-astra | pro"],
+  ]) {
+    assert.ok((await designError(null, assignment)).includes(`; dispatch it to ${target} and record goal assign design`));
   }
 });
 
@@ -565,20 +571,20 @@ test("goal finish applies the ceiling to the design gate of the active task", as
       evidencePolicy: "declared",
       tasks: [{ id: "design", title: "Heavy design", route: "heavy", kind: "design" }],
     });
-    await assignTask({ root, taskId: "design", kind: "design", model: "opus", modelHost: "claude-code" });
+    await assignTask({ root, taskId: "design", kind: "design", model: "gpt-6-sol", modelHost: "codex" });
     await recordTaskEvidence(root, "design");
   };
   await withTempRoot(async (root) => {
     await prepare(root);
-    await assert.rejects(finishGoal({ root, argv: passArgv }), /recorded model opus, expected fable for host claude-code;/);
+    await assert.rejects(finishGoal({ root, argv: passArgv }), /recorded model gpt-6-sol, expected gpt-6-astra for host codex;/);
     const finished = await finishGoal({ root, argv: passArgv, modelCeiling: "balanced" });
-    assert.equal(finished.goal.status, "completed", "ceiling balanced accepts opus");
+    assert.equal(finished.goal.status, "completed", "ceiling balanced accepts gpt-6-sol");
     assert.equal(task(finished, "design").status, "completed");
   });
   await withTempRoot(async (root) => {
     await prepare(root);
     const io = (env) => ({ stdout: () => {}, stderr: () => {}, env });
-    await assert.rejects(handleGoalCli(["goal", "finish", "--root", root, "--", ...passArgv], io({})), /expected fable for host claude-code;/);
+    await assert.rejects(handleGoalCli(["goal", "finish", "--root", root, "--", ...passArgv], io({})), /expected gpt-6-astra for host codex;/);
     await handleGoalCli(["goal", "finish", "--root", root, "--", ...passArgv], io({ POTA_MODEL_CEILING: "stronger" }));
     assert.equal(await readGoalState({ root }), null, "the goal finished through the CLI");
   });
@@ -638,12 +644,12 @@ test("goal CLI reads the ceiling from POTA_MODEL_CEILING and config.json on task
   const completeDesign = (root, env, err) => handleGoalCli(["goal", "task", "design", "--status", "completed", "--root", root], io(env, err));
   const prepareDesign = async (root) => {
     await startDesignGoal(root);
-    await assignTask({ root, taskId: "design", kind: "design", model: "opus", modelHost: "claude-code" });
+    await assignTask({ root, taskId: "design", kind: "design", model: "gpt-6-sol", modelHost: "codex" });
     await recordTaskEvidence(root, "design");
   };
   await withTempRoot(async (root) => {
     await prepareDesign(root);
-    await assert.rejects(completeDesign(root, {}), /expected fable for host claude-code;/, "no setting keeps the strict gate");
+    await assert.rejects(completeDesign(root, {}), /expected gpt-6-astra for host codex;/, "no setting keeps the strict gate");
     const err = [];
     await completeDesign(root, { POTA_MODEL_CEILING: "stronger" }, err);
     assert.deepEqual(err, []);
@@ -688,14 +694,14 @@ test("an invalid ceiling warns once on stderr and applies no ceiling", async () 
     const quiet = [];
     const io = (err) => ({ stdout: () => {}, stderr: (line) => err.push(line), env });
     await handleGoalCli(["goal", "status", "--root", root], io(quiet));
-    await handleGoalCli(["goal", "assign", "design", "--root", root, "--kind", "design", "--model", "opus", "--host", "claude-code"], io(quiet));
+    await handleGoalCli(["goal", "assign", "design", "--root", root, "--kind", "design", "--model", "gpt-6-sol", "--host", "codex"], io(quiet));
     await handleGoalCli(["goal", "task", "status", "--root", root], io(quiet));
     assert.deepEqual(quiet, [], "status, assign, and task status never read the setting");
     await recordTaskEvidence(root, "design");
     const err = [];
     await assert.rejects(
       handleGoalCli(["goal", "task", "design", "--status", "completed", "--root", root], io(err)),
-      /expected fable for host claude-code;/,
+      /expected gpt-6-astra for host codex;/,
     );
     assert.equal(err.length, 1);
     assert.match(err[0], /^Pota warning: ignoring invalid model ceiling "turbo" from POTA_MODEL_CEILING/);

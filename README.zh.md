@@ -128,7 +128,7 @@ Pota 按每个 task 的性质选择 model，分为四个 tier，每个 host 各�
 | fast | read-only exploration 和摘要 | `haiku` | `gpt-6-luna` | `flash_lite` |
 | balanced | Light implementation 和常规 verification | `sonnet` | `gpt-6.1-terra` | `flash` |
 | stronger | planning、triage、Heavy implementation、review、final verification | `opus` | `gpt-6-sol` | `pro` |
-| strongest | 仅用于 Heavy design | `fable` | `gpt-6-astra` | `pro` |
+| strongest | 仅用于 Heavy design | `opus`；Fable 高于 5.2 后用 `fable` | `gpt-6-astra` | `pro` |
 
 在 Antigravity 上，默认的 delegation 工具 `invoke_subagent` 只接受 tier 值，没有 effort 选项，因此 effort 记录为 `inherited`；存在 `swarm` 工具时，可以选择用它 dispatch 带 effort 后缀的具体 model。Pota 还会把真实的 Antigravity session 和 `swarm` model ID(Gemini、GPT-OSS 和 Claude 系列)归入同样的四个 tier，供其 gates 使用。如果 Heavy task 在 assign 时没有已应用的 effort(`inherited`、`not-applied` 或没有记录)，除非传入 `--allow-inherited-effort <reason>`，否则无法通过 `goal task --status completed` 或 `goal finish` 完成。
 
