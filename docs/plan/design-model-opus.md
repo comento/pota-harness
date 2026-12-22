@@ -69,3 +69,6 @@ Claude Code의 Heavy 설계를 `opus`로 위임하고, Fable 5.2보다 새로운
 - 기준선(변경 전 게이트): `opus` 설계는 `expected fable for host claude-code`로 거부됐다. 변경 뒤 `opus`·`fable` 통과, `sonnet` 거부, `codex`의 `gpt-6-sol` 거부를 `test/goal-effort.test.mjs`가 확인한다.
 - 상한·자동 하향 테스트는 상한이 실제로 효과를 내는 `codex`(`gpt-6-sol`)로 옮겼다. `claude-code` 설계는 이미 `stronger`부터라 `stronger` 상한에서 달라지지 않는다.
 - Memory promotion: `docs/memory/delegation-model-routing.md`, `MEMORY.md` `## Decisions`.
+- dev-pr: https://github.com/comento/pota-harness/pull/121 (CI 8개 통과, 병합 `f2a00ed`).
+- main-pr: https://github.com/comento/pota-harness/pull/122 (CI 8개 통과, 병합 `21aa4c6`), 태그 `v2.19.0`.
+- 로컬 설치: Claude Code와 Antigravity 모두 2.18.1 → 2.19.0, `doctor` 정상. 설치된 사본에서 `--host claude-code` 설계가 `opus`는 완료되고 `sonnet`은 거부됐다. Codex는 이 컴퓨터에 없어 확인하지 않았다.
