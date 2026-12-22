@@ -561,6 +561,25 @@ test("delegation policy surfaces state model identity, new-dispatch, task-list, 
   }
 });
 
+test("Claude Code design uses opus until a Fable newer than 5.2 on every policy surface", async () => {
+  const read = (path) => readFile(path, "utf8");
+  for (const path of ["skills/pota-plan/delegation.md", "skills/pota-work/delegation.md"]) {
+    assert.match(await read(path), /^- Claude Code strongest tier: use `opus` until your own system prompt names a Fable model newer than 5\.2 \(`claude-fable-5-2`\), then use `fable`\..*never guess a version.*stops at `opus` until then/m, path);
+  }
+  for (const path of [
+    "skills/pota-plan/SKILL.md", "skills/pota-plan/heavy-path.md", "claude/agents/worker.md", "templates/work-plan.md",
+    "docs/model-guidance/README.md", "docs/model-guidance/claude.md",
+    ...["", ".ko", ".ja", ".zh", ".es", ".fr", ".de", ".pt"].map((locale) => `README${locale}.md`),
+  ]) {
+    const content = await read(path);
+    assert.match(content, /5\.2/, `${path} names the threshold`);
+    assert.doesNotMatch(content, /strongest `fable`|\| `fable` \||model: "fable"/, `${path} no unconditional fable`);
+  }
+  for (const path of ["skills/pota-plan/delegation.md", "skills/pota-work/delegation.md", "skills/pota-plan/heavy-path.md", "skills/pota-work/heavy-path.md", "docs/model-guidance/README.md", "docs/model-guidance/claude.md"]) {
+    assert.ok((await read(path)).includes("(`--host claude-code` `opus` or `fable`, `codex` `gpt-6-astra`, `antigravity` `pro`"), `${path} gate values`);
+  }
+});
+
 test("subagent close policy preserves close-or-release while keeping Antigravity subagents idle", async () => {
   for (const path of [
     "skills/pota-plan/delegation.md",

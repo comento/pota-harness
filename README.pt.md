@@ -128,7 +128,7 @@ Pota escolhe o model de cada task pela sua natureza, em quatro tiers com um valo
 | fast | exploracao read-only e resumos | `haiku` | `gpt-6-luna` | `flash_lite` |
 | balanced | implementacao Light e verificacao de rotina | `sonnet` | `gpt-6.1-terra` | `flash` |
 | stronger | planejamento, triage, implementacao Heavy, review, verificacao final | `opus` | `gpt-6-sol` | `pro` |
-| strongest | apenas design Heavy | `fable` | `gpt-6-astra` | `pro` |
+| strongest | apenas design Heavy | `opus`; `fable` quando for mais recente que 5.2 | `gpt-6-astra` | `pro` |
 
 No Antigravity, a ferramenta de delegacao padrao `invoke_subagent` recebe apenas o valor do tier e nao tem opcao de effort, entao o effort e registrado como `inherited`; onde a ferramenta `swarm` existe, ela pode opcionalmente despachar um model concreto com um sufixo de effort. Pota tambem classifica os IDs de model reais da sessao do Antigravity e do `swarm` (as familias Gemini, GPT-OSS e Claude) nos mesmos quatro tiers para os seus gates. Um task Heavy atribuido sem um effort aplicado (`inherited`, `not-applied` ou nenhum) nao pode ser concluido por `goal task --status completed` nem por `goal finish`, a menos que `--allow-inherited-effort <reason>` seja passado.
 

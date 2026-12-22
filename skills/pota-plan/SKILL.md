@@ -58,8 +58,8 @@ node "<pluginRoot>/scripts/pota.mjs" goal start --root "<repoRoot>" --goal "<obj
 10. Advance a UI step only after its task transition succeeds.
 11. Ask the user only when evidence and local checks cannot decide. Output and artifacts use the OS locale unless asked.
 
-Model and reasoning effort: This skill explicitly instructs the effort level for delegated work. Pick each task's model tier (fast `haiku`, balanced `sonnet`, stronger `opus`, strongest `fable`) and request Light `medium`, Heavy `high`, final verification/review `xhigh`. Every new task/worker dispatch MUST pass the task's model and effort via the host option (Claude Code: Agent `model`/`effort`; never `fork`). Recording without passing is a defect. Record Requested/Effective model and effort per task; mark Heavy tasks `route: "heavy"` (`delegation.md`).
+Model and reasoning effort: This skill explicitly instructs the effort level for delegated work. Pick each task's tier (fast `haiku`, balanced `sonnet`, stronger `opus`, strongest `opus`, `fable` after 5.2) and request Light `medium`, Heavy `high`, final verification/review `xhigh`. Every new task/worker dispatch MUST pass the task's model and effort via the host option (Claude Code: Agent `model`/`effort`; never `fork`). Recording without passing is a defect. Record Requested/Effective model and effort per task; mark Heavy tasks `route: "heavy"` (`delegation.md`).
 
 ## Completion Criteria
 
-- `PLAN.md` references the topic; `docs/plan/<topic>.md` fills the template's sections, with two checks per task.
+- `PLAN.md` references the topic; `docs/plan/<topic>.md` fills the template, with two checks per task.
