@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import { spawnSync } from "node:child_process";
 import { realpathSync } from "node:fs";
-import { mkdir, readdir, readFile, stat } from "node:fs/promises";
+import { readdir, readFile, stat } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative, sep } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 import {
@@ -13,7 +13,8 @@ import { assertCanBeActive } from "./pota-goal-state-validation.mjs";
 import { initializeProject } from "./pota-state-init.mjs";
 import { evaluateStop, inFlightAgentTasks, isGoalOwnedBySession, reconcileWorktreeState } from "./pota-goal.mjs";
 import {
-  mainModelGateEnabled, readGoalState, readHookGuard, readStopGuard, syncMainModelRecord, writeHookGuard, writeStopGuard,
+  mainModelGateEnabled, readGoalState, readHookGuard, readSessionGuard, readStopGuard, syncMainModelRecord, writeHookGuard,
+  writeSessionGuard, writeStopGuard,
 } from "./pota-goal-state.mjs";
 import { NO_MODEL_CEILING, resolveModelCeiling } from "./pota-model-ceiling.mjs";
 import { classifyModel, effectiveTier, isBelowTier, MODEL_TIER_BY_HOST } from "./pota-model-tier.mjs";
@@ -21,10 +22,9 @@ import { isModelUnavailableError, recordModelFallback } from "./pota-model-fallb
 import { agyDispatchBlock } from "./pota-agy-delegation.mjs";
 import { hookIndexSnapshot, notesForPath } from "./pota-index.mjs";
 import {
-  discoverRepositoryRoot, goalStateDirectory, potaHome, repositoryId, repositoryWorktreeRoots, resolvePluginRoot,
+  discoverRepositoryRoot, potaHome, repositoryId, repositoryWorktreeRoots, resolvePluginRoot,
   resolveRepoRoot, worktreeId,
 } from "./pota-paths.mjs";
-import { safeMkdir } from "./pota-safe-fs.mjs";
 import { recordActiveWorkspace } from "./pota-dag-workspaces.mjs";
 import { migrationNoticeLine, sessionStartMigration } from "./pota-legacy-migration.mjs";
 import { checkPostToolUse, extractCheckRequests } from "./pota-comment-checker.mjs";
@@ -507,8 +507,8 @@ async function memoryPathsNotice({ ko, resolvedRoot, payload }) {
     .filter((relPath) => relPath && relPath !== ".." && !relPath.startsWith("../") && !relPath.startsWith("docs/memory/") && !isAbsolute(relPath));
   if (relPaths.length === 0) return null;
   const sessionId = payload?.session_id ?? null;
-  const previous = await readHookGuard(resolvedRoot, "memory-paths");
-  const seen = previous?.sessionId === sessionId && Array.isArray(previous.notes) ? previous.notes : [];
+  const previous = await readSessionGuard(resolvedRoot, "memory-paths", sessionId);
+  const seen = Array.isArray(previous?.notes) ? previous.notes : [];
   const fresh = [];
   let relPath = null;
   for (const candidate of relPaths) {
@@ -519,9 +519,7 @@ async function memoryPathsNotice({ ko, resolvedRoot, payload }) {
     fresh.push(...names.slice(0, 3 - fresh.length));
   }
   if (fresh.length === 0) return null;
-  // Without an active goal nothing has created the state directory yet, and a guard that cannot persist would repeat the notice.
-  await mkdir(potaHome(), { recursive: true }).then(() => safeMkdir(potaHome(), relative(potaHome(), goalStateDirectory(resolvedRoot)))).catch(() => {});
-  await writeHookGuard(resolvedRoot, "memory-paths", { sessionId, notes: [...seen, ...fresh].slice(-MEMORY_PATHS_GUARD_MAX) });
+  await writeSessionGuard(resolvedRoot, "memory-paths", { sessionId, notes: [...seen, ...fresh].slice(-MEMORY_PATHS_GUARD_MAX) });
   const shown = Array.from(relPath.replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, "")).slice(0, 200).join("");
   const files = fresh.map((name) => `docs/memory/${name}.md`);
   if (ko) return `Pota 메모리: ${files.join(", ")}가 ${shown} 영역을 다룹니다. 아직 읽지 않았다면 이 영역을 바꾸기 전에 읽으세요.`;
@@ -537,9 +535,8 @@ async function quickPathNotice({ ko, resolvedRoot, goalRoot, payload, edited = t
   const sessionId = payload?.session_id;
   if (typeof sessionId !== "string" || sessionId.length === 0 || payload?.agent_id) return null;
   if (!discoverRepositoryRoot(resolvedRoot)) return null;
-  const previous = await readHookGuard(resolvedRoot, "quick-path");
-  const same = previous?.sessionId === sessionId;
-  if (same && previous.notified === true) return null;
+  const previous = await readSessionGuard(resolvedRoot, "quick-path", sessionId);
+  if (previous?.notified === true) return null;
   const toolPaths = edited
     ? [...new Set(extractCheckRequests(payload).map((request) => request.filePath))].map((path) => relative(resolvedRoot, path).split(sep).join("/"))
     : [];
@@ -550,7 +547,7 @@ async function quickPathNotice({ ko, resolvedRoot, goalRoot, payload, edited = t
   if (candidates.length === 0) return null;
   const state = await readGoalState({ root: goalRoot });
   if (recoverableGoalStatuses.has(state?.goal?.status)) return null;
-  const files = [...new Set([...(same && Array.isArray(previous.files) ? previous.files : []), ...candidates])].slice(0, QUICK_PATH_FILE_LIMIT + 1);
+  const files = [...new Set([...(Array.isArray(previous?.files) ? previous.files : []), ...candidates])].slice(0, QUICK_PATH_FILE_LIMIT + 1);
   const notified = files.length > QUICK_PATH_FILE_LIMIT;
   // A prompt only reads: it writes the guard when it has something to say, never to keep a count.
   if (!edited && !notified) return null;
@@ -597,15 +594,11 @@ function gitStatus(resolvedRoot) {
   return run.status === 0 && typeof run.stdout === "string" ? run.stdout : null;
 }
 
-async function writeSessionGuard(resolvedRoot, name, value) {
-  await mkdir(potaHome(), { recursive: true }).then(() => safeMkdir(potaHome(), relative(potaHome(), goalStateDirectory(resolvedRoot)))).catch(() => {});
-  await writeHookGuard(resolvedRoot, name, value);
-}
-
 // Other sessions of the same checkout keep their transcripts beside this one (Claude Code). Two cases get one line
 // carrying that session's request, which this session cannot otherwise know:
 // - at session start, the newest one stopped mid-turn with changes left in the tree and no goal to restore from;
-// - at any hook, one was written to after this session began, so two sessions are editing one checkout. Once.
+// - at any hook, one took a turn after this session began: still in that turn, so two sessions are editing one checkout,
+//   or done with it, so its result is in git. Each once per session.
 // Any other transcript layout, or no transcript path, reports nothing.
 async function siblingNotice({ ko, event, resolvedRoot, goalRoot, payload, now = new Date() }) {
   const sessionId = payload?.session_id;
@@ -614,19 +607,27 @@ async function siblingNotice({ ko, event, resolvedRoot, goalRoot, payload, now =
   const siblings = await siblingSessions(payload);
   if (siblings.length === 0) return null;
   const started = await stat(payload.transcript_path).then((info) => info.birthtimeMs, () => null);
-  const peer = started > 0 ? siblings.find((sibling) => sibling.mtimeMs > started && sibling.request) : null;
-  if (peer) {
-    const previous = await readHookGuard(resolvedRoot, "peer-session");
-    if (previous?.sessionId === sessionId) return null;
-    await writeSessionGuard(resolvedRoot, "peer-session", { sessionId });
+  const peers = started > 0 ? siblings.filter((sibling) => sibling.lastTurnMs > started && sibling.request) : [];
+  if (peers.length > 0) {
+    const previous = await readSessionGuard(resolvedRoot, "peer-session", sessionId);
+    const told = Array.isArray(previous?.told) ? previous.told : [];
+    const peer = peers.find((sibling) => !sibling.finished) ?? peers[0];
+    const kind = peer.finished ? "ended" : "working";
+    if (told.includes(kind)) return null;
+    await writeSessionGuard(resolvedRoot, "peer-session", { sessionId, told: [...told, kind] });
+    if (peer.finished) {
+      return ko
+        ? `Pota: 이 체크아웃의 다른 세션이 이 세션이 시작된 뒤에 턴을 끝냈습니다. 그 요청: "${peer.request}" 그 변경은 이미 커밋되거나 배포됐을 수 있습니다. 그 작업에 대해 말하기 전에 git log와 git status를 읽고, 최종 보고 전에 의존하는 코드를 다시 읽고 전체 테스트를 다시 실행하세요. 그 세션의 변경은 되돌리지 마세요.`
+        : `Pota: another session in this checkout ended its turn after this session began. Its request: "${peer.request}" Its changes may already be committed or deployed: read git log and git status before you say anything about them, re-read what your change depends on, and run the full tests again before the final report; do not undo its changes.`;
+    }
     return ko
-      ? `Pota: 다른 세션이 지금 이 체크아웃에서 일합니다. 그 요청: "${peer.request}" 그 편집이 이 작업이 부르는 코드를 바꿀 수 있습니다. 최종 보고 전에 의존하는 코드를 다시 읽고 전체 테스트를 다시 실행하세요. 그 세션의 변경은 되돌리지 마세요.`
-      : `Pota: another session is working in this checkout now. Its request: "${peer.request}" Its edits can change code yours calls: before the final report, re-read what your change depends on and run the full tests again; do not undo its changes.`;
+      ? `Pota: 다른 세션이 지금 이 체크아웃에서 일합니다. 그 요청: "${peer.request}" git log에 이미 있는 커밋이 그 세션의 결과일 수 있으니, 그 세션이 무엇을 했는지 말하기 전에 읽으세요. 그 편집이 이 작업이 부르는 코드를 바꿀 수 있습니다. 최종 보고 전에 의존하는 코드를 다시 읽고 전체 테스트를 다시 실행하세요. 그 세션의 변경은 되돌리지 마세요.`
+      : `Pota: another session is working in this checkout now. Its request: "${peer.request}" A commit already in git log may be its work: read it before you say what that session has or has not done. Its edits can change code yours calls: before the final report, re-read what your change depends on and run the full tests again; do not undo its changes.`;
   }
   if (event !== "session-start") return null;
   const [newest] = siblings;
   const current = (now instanceof Date ? now : new Date()).getTime();
-  if (newest.finished || !newest.request || current - newest.mtimeMs > SIBLING_UNFINISHED_WINDOW_MS) return null;
+  if (newest.finished || !newest.request || current - newest.lastTurnMs > SIBLING_UNFINISHED_WINDOW_MS) return null;
   const state = await readGoalState({ root: goalRoot });
   if (recoverableGoalStatuses.has(state?.goal?.status)) return null;
   if (!gitStatus(resolvedRoot)) return null;
@@ -649,12 +650,15 @@ async function siblingSessions(payload) {
   const sessions = [];
   for (const file of files.slice(0, SIBLING_SCAN)) {
     const text = await readFile(file.path, "utf8").catch(() => null);
-    if (text !== null) sessions.push({ mtimeMs: file.mtimeMs, ...readSessionRecord(text) });
+    if (text === null) continue;
+    const { lastAt, ...record } = readSessionRecord(text);
+    // The host rewrites a transcript's metadata after the conversation ended, so the file time only stands in for a missing entry time.
+    sessions.push({ lastTurnMs: lastAt ?? file.mtimeMs, ...record });
   }
   return sessions;
 }
 
-// The first request the user typed, and whether the last turn ended on its own.
+// The first request the user typed, when the conversation last moved, and whether the last turn ended on its own.
 function readSessionRecord(text) {
   let request = null;
   let last = null;
@@ -672,7 +676,8 @@ function readSessionRecord(text) {
       request = typed.replace(/\s+/g, " ").trim().slice(0, SIBLING_REQUEST_CHARS);
     }
   }
-  return { request, finished: last?.type === "assistant" && last.message?.stop_reason === "end_turn" };
+  const lastAt = Date.parse(last?.timestamp);
+  return { request, lastAt: Number.isNaN(lastAt) ? null : lastAt, finished: last?.type === "assistant" && last.message?.stop_reason === "end_turn" };
 }
 
 function withMemoryNotice(result, notice) {

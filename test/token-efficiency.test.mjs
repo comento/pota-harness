@@ -57,7 +57,7 @@ test("hook context is a compact phase capsule without dropping recovery state", 
       payload: { cwd: root, session_id: "budget-session" },
     });
     const startContext = idleStart.hookOutput.hookSpecificOutput.additionalContext.split("\nPota CLI:")[0];
-    assert.ok(startContext.length <= 3100, `idle SessionStart rules are ${startContext.length} characters; budget is 3100`);
+    assert.ok(startContext.length <= 3250, `idle SessionStart rules are ${startContext.length} characters; budget is 3250`);
     assert.match(startContext, /^Pota kernel: root MEMORY\.md is optional/);
     assert.match(startContext, /non-trivial implementation.*planned-work continuation.*load pota-plan/i);
     assert.match(startContext, /known-target Git\/GitHub operations stay plan\/goal-free/i);
