@@ -70,5 +70,8 @@ Opus 5.6·Sonnet 5.6이 요청 항목이나 동반 산출물을 빠뜨리게 만
 - 로컬 기록 비교(30일): 짧은 후속 메시지 중 지적·의문 표현 비율은 Opus 5.6 6/53, Opus 5.5 52/742, Fable 5.2 74/1215. 5.6 표본이 작고 낱말 검색이라 차이를 단정하지 않는다. 자동 압축은 assistant 메시지 1,000개당 Opus 5.6 6.1회, Opus 5.5 2.9회다.
 - 바꾸지 않은 것: effort 값(5.6에서 재측정한 근거 없음), `MUST` 표기(여러 테스트가 고정, 부작용을 관찰하지 못함).
 - 검사: `npm run check` exit 0, 745개 통과.
+- dev-pr: https://github.com/comento/pota-harness/pull/124 (CI 8개 통과, 병합 `6913272`).
+- main-pr: https://github.com/comento/pota-harness/pull/125 (CI 8개 통과, 병합 `6de0850`), 태그 `v2.19.1`.
+- 로컬 설치: Claude Code와 Antigravity 모두 2.19.0 → 2.19.1, `doctor` 정상, 두 사본 모두 새 문구 포함. Codex는 이 컴퓨터에 없어 확인하지 않았다.
 - Rule candidates: none
 - Memory promotion: docs/memory/policy-surfaces.md
