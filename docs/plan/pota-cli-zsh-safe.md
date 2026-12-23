@@ -53,5 +53,8 @@
 - 버린 안: `pota() { …; }` 함수를 `pota-work`에만 안내한 판은 Sonnet 5.6 3개 중 2개가 여전히 변수에 담았고 1개가 실패했다. 실패는 `pota-plan`만 읽은 첫 호출에서 났다. 그래서 두 skill 모두 경로만 변수에 담는 형태를 안내한다.
 - 첫 비교는 새 셸 설정이 시험 세션에 물려져 bash로 돌았으므로 버렸다.
 - 검사: `npm run check` 751개 통과.
+- dev-pr: https://github.com/comento/pota-harness/pull/130 (CI 8개 통과, 병합 `cab2aa8`).
+- main-pr: https://github.com/comento/pota-harness/pull/131 (CI 8개 통과, 병합 `045d037`), 태그 `v2.19.3`.
+- 로컬 설치: Claude Code와 Antigravity 모두 2.19.2 → 2.19.3, `doctor` 정상, 두 사본 모두 새 문구 포함. Codex는 이 컴퓨터에 없어 확인하지 않았다.
 - Rule candidates: none
 - Memory promotion: docs/memory/policy-surfaces.md
