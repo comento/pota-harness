@@ -10,7 +10,7 @@ import {
 } from "./pota-model-tier.mjs";
 import { planHasCompletedDesign, recordGoalHistoryUnlocked } from "./pota-goal-history.mjs";
 import {
-  REPLAN_STEER_VALUES, designSourcePlan, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steeringReason, removeSteeringUnlocked, requestBriefGateError, triageGateError, validSteerKind,
+  REPLAN_STEER_VALUES, designSourcePlan, prepareSteeringEntry, readPotaPlanText, readSteeringEntries, steerRoadmapError, steeringReason, removeSteeringUnlocked, requestBriefGateError, triageGateError, validSteerKind,
   writeSteeringEntriesUnlocked,
 } from "./pota-goal-steering.mjs";
 import {
@@ -207,7 +207,8 @@ export async function setTaskStatus(rootOrOptions = {}, maybeOptions) {
   });
 }
 
-export async function replanGoal({ root = process.cwd(), tasks, steer, reason } = {}) {
+// `onKept` receives the active tasks the new list left out, which stay unless `dropActive` is set.
+export async function replanGoal({ root = process.cwd(), tasks, steer, reason, dropActive = false, onKept } = {}) {
   if (!Array.isArray(tasks) || tasks.length === 0) throw new Error("replan tasks must contain at least one incomplete task");
   const steerGiven = steer !== undefined && steer !== null;
   const reasonGiven = reason !== undefined && reason !== null;
@@ -222,11 +223,12 @@ export async function replanGoal({ root = process.cwd(), tasks, steer, reason } 
     }
     const entries = steerGiven ? readSteeringEntries(root, state.goal.id) : [];
     const entry = steerGiven ? prepareSteeringEntry({ root, state, entries, kind: normalizedSteer, reason, replan: true }) : null;
-    // Triage splits the work before it completes, so an active planning task survives the replan with its receipts
-    // unless the new list names the same id.
+    // An active task survives the replan with its receipts and assignment unless the new list names the same id: work
+    // under way does not vanish from the roadmap because the list left it out. `dropActive` removes it, except the
+    // planning task, which completes after it has split the work.
     const replacedIds = new Set(tasks.map((task) => (typeof task === "string" ? null : task?.id)).filter(Boolean));
     const keeps = (task) => task.status === "completed"
-      || (task.status === "active" && task.requiredEvidence.includes("triageDecision") && !replacedIds.has(task.id));
+      || (task.status === "active" && !replacedIds.has(task.id) && (!dropActive || task.requiredEvidence.includes("triageDecision")));
     const completedTasks = state.tasks.filter(keeps);
     const completedIds = new Set(completedTasks.map((task) => task.id));
     const replacementTasks = normalizeTaskList(
@@ -238,8 +240,9 @@ export async function replanGoal({ root = process.cwd(), tasks, steer, reason } 
       const kept = completedTasks.find((item) => item.id === task.id);
       throw new Error(kept.status === "completed"
         ? `Replanned task conflicts with completed task id: ${task.id}`
-        : `Replanned task conflicts with the active planning task id: ${task.id}; give the new task its own id`);
+        : `Replanned task conflicts with the active task id: ${task.id}; give the new task its own id`);
     }
+    onKept?.(completedTasks.filter((task) => task.status === "active" && !task.requiredEvidence.includes("triageDecision")).map((task) => task.id));
     state.tasks = [...completedTasks, ...replacementTasks];
     assertTaskGraph(state.tasks);
     state.receipts = state.receipts.filter((receipt) => receipt.scope === "task" && completedIds.has(receipt.taskId));
@@ -255,7 +258,8 @@ export async function replanGoal({ root = process.cwd(), tasks, steer, reason } 
   });
 }
 
-// Records a steering that does not change the task roadmap; only an active goal can be steered.
+// Records a correction that does not change the task roadmap; only an active goal can be steered. Anything that brings
+// new work goes through replanGoal, so the roadmap (and the DAG that draws it) shows it.
 export async function steerGoal({ root = process.cwd(), kind, reason } = {}) {
   const normalizedKind = validSteerKind(kind);
   const normalizedReason = steeringReason(reason);
@@ -263,6 +267,8 @@ export async function steerGoal({ root = process.cwd(), kind, reason } = {}) {
     const state = await readGoalStateUnlocked(root);
     if (!state) throw new Error("No Pota goal state exists; start a goal first");
     if (state.goal.status !== "active") throw new Error(`Only an active goal can be steered (goal is ${state.goal.status})`);
+    const roadmapError = steerRoadmapError(state, normalizedKind, normalizedReason);
+    if (roadmapError) throw new Error(roadmapError);
     const entries = readSteeringEntries(root, state.goal.id);
     const entry = prepareSteeringEntry({ root, state, entries, kind: normalizedKind, reason: normalizedReason, replan: false });
     await writeSteeringEntriesUnlocked(root, state.goal.id, [...entries, entry]);

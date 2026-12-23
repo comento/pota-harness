@@ -56,7 +56,7 @@ Companion artifacts are implicit requirements too. From project instructions and
 
 Classify each user message that changes an active request, record it as `S<n> (correction|addition|redirect): <original text> -> <changed assumption or task>` in `Steering log`, and apply the matching command:
 
-- `correction` replaces an assumption and keeps the tasks: `goal steer --kind correction --reason <text>`.
+- `correction` replaces an assumption and keeps the tasks: `goal steer --kind correction --reason <text>`. After every task is completed, a correction needs a task of its own: `goal replan --steer correction`.
 - `addition` adds tasks: `goal replan --steer addition --reason <text> --tasks '[...]'`.
 - `redirect` invalidates the affected assumptions and tasks: `goal replan --steer redirect --reason <text> --tasks '[...]'`. If a completed task rests on a changed assumption, add a re-verification task.
 - A re-plan that is not user steering (triage result, route change) uses `goal replan --steer none --reason <text>`.
@@ -75,5 +75,7 @@ There is no plan, so if any assumption exists, state the interpretation and assu
 
 - Completing a task that requires `triageDecision` is refused until `Original request`, `Interpreted outcome`, `End state`, `Prior records`, `Assumptions`, and `Implicit requirements` are filled; bypass: `--allow-no-request-brief <reason>`.
 - Completing that task is also refused while the plan's selected path and task ids disagree with the goal roadmap or a remaining task has no `route` (`planning-rules.md`, triage gate); bypass: `--allow-triage-gap <reason>`.
+- `goal steer` refuses an `addition`, a `redirect`, and a `correction` after every task is completed, because the DAG draws only the roadmap. Nothing is recorded; run the `goal replan` command the error prints, with the new task filled in.
+- `goal replan` keeps an active task the new list leaves out, with its evidence; `--drop-active` removes it when the new work or route replaces it. A pending task the list leaves out is dropped.
 - `goal replan` against a plan file requires `--steer` and `--reason`.
 - The n-th steering needs an `S<n> (<kind>): <text>` line in `Steering log` whose kind equals the command's kind and whose text is not a placeholder; the second steering or a `redirect` also needs a filled `Current request (as of S<n>)`. Otherwise the command is refused and nothing changes.
