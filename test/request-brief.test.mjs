@@ -22,6 +22,7 @@ import { requestBriefGateError } from "../scripts/pota-goal-steering.mjs";
 
 const PLAN_ID = "docs/plan/brief.md";
 const STEER_USAGE_HINT = /S1/;
+const EXTRA_TASK = '[{"id":"extra","title":"Extra"}]';
 
 const filledBrief = (extra = "") => `# Plan
 
@@ -235,19 +236,20 @@ test("the second steering and any redirect need a Current request line for that 
     await cli(root, ["steer", "--kind", "correction", "--reason", "one"]);
     const s2 = `${s1}  - S2 (addition): "also" -> task added\n`;
     await writePlan(root, filledBrief(s2));
-    await assert.rejects(cli(root, ["steer", "--kind", "addition", "--reason", "two"]), /Current request \(as of S2\)/);
+    await assert.rejects(cli(root, ["replan", "--tasks", EXTRA_TASK, "--steer", "addition", "--reason", "two"]), /Current request \(as of S2\)/);
     assert.equal(JSON.parse(await readFile(steeringPath(root), "utf8")).entries.length, 1);
     await writePlan(root, filledBrief(s2).replace("- Steering log:", `${current(2)}- Steering log:`));
-    const out = await cli(root, ["steer", "--kind", "addition", "--reason", "two"]);
-    assert.equal(JSON.parse(out.stdout).seq, 2);
+    await cli(root, ["replan", "--tasks", EXTRA_TASK, "--steer", "addition", "--reason", "two"]);
+    assert.equal(JSON.parse(await readFile(steeringPath(root), "utf8")).entries.at(-1).seq, 2);
   });
   await withTempRoot(async (root) => {
     // A first steering of kind redirect also needs Current request (as of S1).
     await writePlan(root, filledBrief("  - S1 (redirect): \"switch\" -> all replaced\n"));
     await startTriageGoal(root);
-    await assert.rejects(cli(root, ["steer", "--kind", "redirect", "--reason", "r"]), /Current request \(as of S1\)/);
+    await assert.rejects(cli(root, ["replan", "--tasks", EXTRA_TASK, "--steer", "redirect", "--reason", "r"]), /Current request \(as of S1\)/);
     await writePlan(root, filledBrief("  - S1 (redirect): \"switch\" -> all replaced\n").replace("- Steering log:", `${current(1)}- Steering log:`));
-    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "redirect", "--reason", "r"])).stdout).seq, 1);
+    await cli(root, ["replan", "--tasks", EXTRA_TASK, "--steer", "redirect", "--reason", "r"]);
+    assert.equal(JSON.parse(await readFile(steeringPath(root), "utf8")).entries.at(-1).seq, 1);
   });
 });
 
@@ -320,13 +322,13 @@ test("steering.json for another goal, a symlink, or corrupt content reads as emp
     await writeFile(target, "{}");
     await symlink(target, path);
     assert.equal(goalStats(await readGoalState({ root }), root).steering.total, 0);
-    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "addition", "--reason", "x"])).stdout).seq, 1);
+    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "correction", "--reason", "x"])).stdout).seq, 1);
     assert.equal((await lstat(path)).isSymbolicLink(), false);
     assert.equal(await readFile(target, "utf8"), "{}");
 
     await writeFile(path, "{not json");
     assert.equal(goalStats(await readGoalState({ root }), root).steering.total, 0);
-    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "addition", "--reason", "y"])).stdout).seq, 1);
+    assert.equal(JSON.parse((await cli(root, ["steer", "--kind", "correction", "--reason", "y"])).stdout).seq, 1);
   });
 });
 
@@ -335,8 +337,7 @@ test("goal stats and the history record carry steering counts only, and terminal
     await startGoal({ root, goal: "g", planId: "plan-status", evidencePolicy: "declared", requiredEvidence: ["finalReview"], tasks: [{ id: "only", title: "Only", requiredEvidence: ["moduleAcceptance"] }] });
     assert.deepEqual(goalStats(await readGoalState({ root }), root).steering, { total: 0, correction: 0, addition: 0, redirect: 0 });
     await cli(root, ["steer", "--kind", "correction", "--reason", "secret reason text"]);
-    await cli(root, ["steer", "--kind", "redirect", "--reason", "r2"]);
-    await cli(root, ["replan", "--tasks", '[{"id":"only","title":"Only","requiredEvidence":["moduleAcceptance"]}]', "--steer", "none", "--reason", "n"]);
+    await cli(root, ["replan", "--tasks", '[{"id":"only","title":"Only","requiredEvidence":["moduleAcceptance"]}]', "--steer", "redirect", "--reason", "r2"]);
     const stats = JSON.parse((await cli(root, ["stats"])).stdout);
     assert.deepEqual(stats.steering, { total: 2, correction: 1, addition: 0, redirect: 1 });
     await recordReceipt({ root, taskId: "only", kind: "moduleAcceptance", command: "c", exitCode: 0 });

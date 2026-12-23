@@ -281,6 +281,36 @@ export async function removeSteeringUnlocked(root) {
   }
 }
 
+const NEW_TASK_ID = "<new-task-id>";
+const shellQuote = (value) => `'${value.replaceAll("'", "'\\''")}'`;
+
+// Why a steering cannot be recorded without changing the roadmap, with the replan command that does both. The command
+// lists the remaining tasks as they are, because goal replan drops a pending task the new list leaves out.
+export function steerRoadmapError(state, kind, reason) {
+  const finished = state.tasks.every((task) => task.status === "completed");
+  if (kind === "correction" && !finished) return null;
+  const activeIds = state.tasks.filter((task) => task.status === "active").map((task) => task.id);
+  const added = { id: NEW_TASK_ID, title: "<new task>", route: "light", ...(activeIds.length > 0 ? { dependsOn: activeIds } : {}) };
+  const remaining = state.tasks.filter((task) => task.status !== "completed" && task.status !== "active").map((task) => ({
+    id: task.id,
+    title: task.title,
+    ...(task.route ? { route: task.route } : {}),
+    ...(task.kind ? { kind: task.kind } : {}),
+    ...(task.approvalGate ? { approvalGate: true } : {}),
+    requiredEvidence: task.requiredEvidence,
+    dependsOn: task.dependsOn.some((id) => activeIds.includes(id)) ? [...task.dependsOn, NEW_TASK_ID] : task.dependsOn,
+    ...(task.writeScope ? { writeScope: task.writeScope } : {}),
+  }));
+  const why = kind === "correction"
+    ? "every task is completed, so the correction needs a task of its own"
+    : `goal steer records only a correction that keeps the roadmap, and ${kind === "addition" ? "an addition" : "a redirect"} changes the work`;
+  const droppable = state.tasks.filter((task) => task.status === "active" && !task.requiredEvidence.includes("triageDecision")).map((task) => task.id);
+  const active = droppable.length > 0
+    ? ` The active ${droppable.join(", ")} stays; add --drop-active if the new work replaces it.`
+    : "";
+  return `Nothing was recorded: ${why}. The DAG draws only the goal roadmap. Fill in the new task, adjust the rest, and run: goal replan --steer ${kind} --reason ${shellQuote(reason)} --tasks ${shellQuote(JSON.stringify([added, ...remaining]))}.${active}`;
+}
+
 // Validates a steering against the plan and returns the entry to store (not yet written). Throws before any write.
 export function prepareSteeringEntry({ root, state, entries, kind, reason, replan }) {
   const text = steeringReason(reason);

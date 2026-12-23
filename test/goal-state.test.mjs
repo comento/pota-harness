@@ -78,6 +78,7 @@ test("goal replan preserves completed work and replaces the incomplete roadmap",
 
     const replanned = await replanGoal({
       root,
+      dropActive: true,
       tasks: [
         { id: "heavy-review", title: "Review the Heavy plan", requiredEvidence: ["planReview"] },
         { id: "heavy-implement", title: "Implement the Heavy plan" },
@@ -110,7 +111,7 @@ test("goal replan CLI replaces the incomplete roadmap", async () => {
     const cli = spawnSync(process.execPath, [
       cliScript,
       "goal", "replan",
-      "--root", root,
+      "--root", root, "--drop-active",
       "--tasks", JSON.stringify([
         { id: "review", title: "Heavy review", requiredEvidence: ["planReview"] },
         { id: "implement", title: "Heavy implementation" },
