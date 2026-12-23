@@ -12,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [pota-cli-zsh-safe](docs/plan/pota-cli-zsh-safe.md): zsh에서도 되는 Pota CLI 호출 안내, 2.19.3 릴리스
 - [steering-updates-roadmap](docs/plan/steering-updates-roadmap.md): 스티어링이 goal 로드맵과 DAG에 반영되게 하기, 2.19.2 릴리스
 - [claude-5-6-guidance](docs/plan/claude-5-6-guidance.md): Claude 5.6 공식 가이드와 충돌하는 지침 정리, 빠뜨림 방지, 2.19.1 릴리스
 - [design-model-opus](docs/plan/design-model-opus.md): Claude Code Heavy 설계를 `opus`로, 5.2보다 새로운 Fable부터 `fable`로, 2.19.0 릴리스
@@ -31,4 +32,3 @@
 - [decision-record-and-objective-triage](docs/plan/decision-record-and-objective-triage.md): harness-eval 측정에서 나온 개선 5개(객관적 발동 신호, 결정 기록, 환경 교훈, 코드 전 확인, 계획 없는 다파일 편집 알림), 릴리스 없음
 - [session-goal-other-worktree](docs/plan/session-goal-other-worktree.md): 세션 cwd와 다른 worktree에 있는 goal을 hook이 인식, `2.12.5` 릴리스
 - [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스
-- [dag-final-evidence](docs/plan/dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스

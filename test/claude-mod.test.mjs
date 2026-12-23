@@ -475,6 +475,7 @@ test("17. parsePotaGoalCommand", () => {
   assert.equal(parsePotaGoalCommand("pota goal verify --root=/abs/x").root, "/abs/x");
   assert.deepEqual(parsePotaGoalCommand('P="/x/scripts/pota.mjs"; node "$P" goal start --plan a.md'), { subs: ["start"], mutates: true, planned: true, root: null });
   assert.deepEqual(parsePotaGoalCommand("POTA=/x/pota.mjs; node ${POTA} goal replan --quiet"), { subs: ["replan"], mutates: true, planned: true, root: null });
+  assert.deepEqual(parsePotaGoalCommand('P="/x/scripts/pota.mjs"\nnode "$P" goal verify --task a -- true; node "$P" goal task --task a --status completed'), { subs: ["verify", "task"], mutates: true, planned: false, root: null });
   assert.equal(parsePotaGoalCommand('X=1; node "$X" goal start'), null);
   assert.equal(parsePotaGoalCommand('P=/x/pota.mjs; node "$P" goal bogus'), null);
 });

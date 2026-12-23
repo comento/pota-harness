@@ -17,7 +17,7 @@ On start, compaction, restart, delegation, or handoff, restore: optional root `M
 
 `pluginRoot` is this session's Pota plugin copy: the parent of the `scripts` directory in the session-start `Pota CLI:` line; without that line, this file's `../..` (then tell the user Pota hooks are inactive). Never search the target repository for Pota files; resolve `pota://...` IDs through `pluginRoot`. If `pluginRoot` is missing or unreadable, stop and have the user reinstall or update the Pota plugin (`recovery.md`).
 
-The session-start hook prints `Pota CLI: node "<abs>/scripts/pota.mjs" goal <command>`. Copy that prefix literally into each command; never store it in a shell variable (shell variables do not persist between tool calls). `--root` is optional for every `goal` subcommand: when omitted it resolves via `HARNESS_REPO_ROOT`, else the nearest `.git` ancestor of the cwd.
+The session-start hook prints `Pota CLI: node "<abs>/scripts/pota.mjs" goal <command>`. Copy it literally into each command; never store it in a shell variable (zsh does not split it). Several in one call: `P="<abs>/scripts/pota.mjs"`, then `node "$P" goal …`. `--root` is optional for every `goal` subcommand: `HARNESS_REPO_ROOT`, else nearest `.git` ancestor.
 
 ```sh
 node "<pluginRoot>/scripts/pota.mjs" goal task status --root "<repoRoot>"

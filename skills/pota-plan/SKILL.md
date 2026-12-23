@@ -13,9 +13,9 @@ On start, compaction, restart, or handoff, restore: optional root `MEMORY.md` â†
 
 ## Runtime Location
 
-`pluginRoot` is this session's Pota plugin copy: the parent of the `scripts` directory in the session-start `Pota CLI:` line; without that line, this file's `../..` (then tell the user Pota hooks are inactive). Never search the target repository for Pota files or derive `pluginRoot` from the cwd. If `pluginRoot` is missing or unreadable, stop and have the user reinstall or update Pota; never repair from another copy.
+`pluginRoot` is this session's Pota plugin copy: the parent of the `scripts` directory in the session-start `Pota CLI:` line; without that line, this file's `../..` (then tell the user Pota hooks are inactive). Never search the target repo for it or derive it from the cwd. If it is unreadable, stop and have the user reinstall or update Pota; never repair from another copy.
 
-Resolve `pota://...` IDs via `pluginRoot`. Copy the session-start `Pota CLI:` prefix literally (no shell variables; they do not persist). Omit `--root` inside the repo (`HARNESS_REPO_ROOT`, else `.git` ancestor).
+Resolve `pota://...` IDs via `pluginRoot`. Copy the session-start `Pota CLI:` prefix literally, or set `P="<path>"` and run `node "$P" goal`; never `P="node â€¦"`: zsh won't split it. Omit `--root` inside the repo (`HARNESS_REPO_ROOT`, else `.git` ancestor).
 
 ## Reference Files
 
