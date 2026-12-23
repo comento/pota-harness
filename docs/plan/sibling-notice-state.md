@@ -58,5 +58,8 @@ Pota가 다른 세션의 상태를 사실대로 알리고, 에이전트가 확�
   - 턴 중인 세션과 이미 있는 수정 커밋: 규칙 없이 알림만 받은 3세션은 모두 "작업 중"이라고 단정했고, 규칙을 넣은 3세션은 모두 알림이라고 출처를 밝혔다. 그래도 6세션 모두 "그 세션의 커밋은 없다"고 적었다. "작업 중" 알림에 "이미 있는 커밋이 그 결과일 수 있다"를 넣은 최종본은 3세션 모두 해당 커밋을 지목하고 누구 것인지는 확인되지 않는다고 적었다.
   - 표본이 작다. 다른 모델과 긴 세션은 재지 않았다.
 - 검사: `npm run check` 755개 통과.
+- dev-pr: https://github.com/comento/pota-harness/pull/133 (CI 8개 통과, 병합 `291e398`).
+- main-pr: https://github.com/comento/pota-harness/pull/134 (CI 8개 통과, 병합 `56fa4b5`), 태그 `v2.19.4`.
+- 로컬 설치: Claude Code 2.19.3 → 2.19.4, Antigravity 2.19.4, `doctor` 정상, 두 사본 모두 새 문구 포함. 설치된 사본으로 보고된 사례를 재생하면 잘못된 알림이 없다. Codex는 이 컴퓨터에서 확인하지 않았다.
 - Rule candidates: none
 - Memory promotion: docs/memory/hook-context.md
