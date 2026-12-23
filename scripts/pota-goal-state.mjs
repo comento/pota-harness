@@ -53,6 +53,31 @@ export async function writeHookGuard(root = process.cwd(), name, value) {
   }
 }
 
+const SESSION_GUARDS_MAX = 16;
+
+// One guard file per session: sessions that take turns in one checkout would overwrite a shared one and repeat notices.
+function sessionGuardName(name, sessionId) {
+  return `${name}-${createHash("sha256").update(String(sessionId), "utf8").digest("hex").slice(0, 16)}`;
+}
+
+export async function readSessionGuard(root, name, sessionId) {
+  const value = await readHookGuard(root, sessionGuardName(name, sessionId));
+  return value?.sessionId === sessionId ? value : null;
+}
+
+// Creates the state directory first: without a goal nothing else has, and a guard that cannot persist repeats its notice.
+export async function writeSessionGuard(root, name, value) {
+  try {
+    await ensureGoalStateDirectory(root);
+    const guard = sessionGuardName(name, value.sessionId);
+    await writeHookGuard(root, guard, value);
+    const pattern = new RegExp(`^${name}-[0-9a-f]{16}-guard\\.json$`);
+    await pruneSessionFiles(root, pattern, SESSION_GUARDS_MAX, hookGuardPath(root, guard));
+  } catch {
+    // Same as writeHookGuard: a guard must not break the hook.
+  }
+}
+
 const MAIN_MODEL_RECORDS_MAX = 8;
 const MAIN_MODEL_RECORD_NAME = /^main-model-[0-9a-f]{16}\.json$/;
 const OFF_VALUES = new Set(["0", "false", "off", "no"]);
@@ -108,7 +133,7 @@ export async function syncMainModelRecord(root, sessionKey, entry, { now = new D
     try {
       await ensureGoalStateDirectory(root);
       await safeWriteFile(potaHome(), path, `${JSON.stringify(record)}\n`, "utf8");
-      await pruneMainModelRecords(root, path);
+      await pruneSessionFiles(root, MAIN_MODEL_RECORD_NAME, MAIN_MODEL_RECORDS_MAX, path);
     } catch {
       // A missing record only means no gate for this session.
     }
@@ -119,11 +144,11 @@ export async function syncMainModelRecord(root, sessionKey, entry, { now = new D
   return "cleared";
 }
 
-// Keeps at most MAIN_MODEL_RECORDS_MAX session records, removing the oldest by mtime but never the one just written.
-async function pruneMainModelRecords(root, keepPath) {
+// Keeps at most max matching session files, removing the oldest by mtime but never the one just written.
+async function pruneSessionFiles(root, pattern, max, keepPath) {
   const directory = goalStateDirectory(root);
-  const names = (await readdir(directory)).filter((name) => MAIN_MODEL_RECORD_NAME.test(name));
-  if (names.length <= MAIN_MODEL_RECORDS_MAX) return;
+  const names = (await readdir(directory)).filter((name) => pattern.test(name));
+  if (names.length <= max) return;
   const records = [];
   for (const name of names) {
     const path = join(directory, name);
@@ -133,7 +158,7 @@ async function pruneMainModelRecords(root, keepPath) {
   const removable = records
     .filter((record) => record.path !== keepPath)
     .sort((left, right) => left.mtimeMs - right.mtimeMs || left.name.localeCompare(right.name));
-  for (const { path } of removable.slice(0, Math.max(0, records.length - MAIN_MODEL_RECORDS_MAX))) {
+  for (const { path } of removable.slice(0, Math.max(0, records.length - max))) {
     await rm(path).catch(() => {});
   }
 }
