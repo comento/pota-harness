@@ -124,6 +124,11 @@ test("existing plan and memory layouts are followed, and a noticed anomaly is ch
   await expectTokens("scripts/pota-state-context.mjs", ["Anomaly you notice mid-work: check it now, not later. User-stated rule or correction: record it in MEMORY.md.", "Never defer the check or ask whether to run it. In a repeated run, an item whose output differs from the rest is an anomaly: read its source, report the item and cause, never hand that check to the user. Work with no test: compare counts with the source and reread a sample. Before the final report, finish what the request still needs and your tools can do; name as remaining only what needs the user's decision or access you lack."]);
 });
 
+test("the state of another session, commit, or deploy is reported only from output read for the report", async () => {
+  await expectTokens("skills/pota-work/verification.md", ["State what another session, a commit, a pull request, or a deploy did only from output you read for this report", "is a false report"]);
+  await expectTokens("scripts/pota-state-context.mjs", ["a notice or an earlier reading is not evidence.", "알림이나 앞서 읽은 값은 근거가 아닙니다."]);
+});
+
 test("decisions, environment lessons, and the ask-before-code rule are pinned across capsule and skills", async () => {
   await expectTokens("skills/pota-work/verification.md", [
     "## Decisions and Environment Lessons", "ask once whether to proceed before the first edit", "A pinning test is itself that record", "even one the code already satisfies", "under `## Decisions` in root `MEMORY.md`",
