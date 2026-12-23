@@ -449,7 +449,8 @@ test("plan and work guidance define the Quick Path and the finish/stats CLI cont
   assert.match(work, /goal stats --root "<repoRoot>"/);
   assert.match(work, /--root` is optional for every `goal` subcommand.*HARNESS_REPO_ROOT.*\.git/);
   assert.match(work, /Pota CLI: node "<abs>\/scripts\/pota\.mjs" goal <command>`/);
-  assert.match(work, /never store it in a shell variable/);
+  assert.match(work, /never store it in a shell variable \(zsh does not split it\)/);
+  assert.match(await read("skills/pota-plan/SKILL.md"), /run `node "\$P" goal`; never `P="node …"`: zsh won't split it/);
   assert.match(work, /Evidence scopes are only `task` and `goal`/);
   assert.match(work, /Do not rerun earlier completed tasks' checks/);
   assert.match(work, /goal requiredEvidence is empty, task freshness is still rechecked/);
