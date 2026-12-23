@@ -14,7 +14,7 @@ const GOAL_USAGE = [
   "Note: --criteria (completionCriteria) is advisory and is not enforced; completion is gated only by required evidence.",
   "Request Brief: completing a triageDecision task (goal task --status completed, goal finish) needs a filled \"## Request Brief\" in a plan file; bypass with --allow-no-request-brief <reason>.",
   "Triage gate: completing a triageDecision task needs the plan's \"Selected path\" and task ids to match the goal roadmap, with a route on every remaining task; bypass with --allow-triage-gap <reason>.",
-  "Steering: goal steer --kind <correction|addition|redirect> --reason <text>; with a plan file, goal replan needs --steer <correction|addition|redirect|none> --reason <text>.",
+  "Steering: goal steer --kind correction --reason <text> keeps the roadmap; an addition or redirect uses goal replan. With a plan file, goal replan needs --steer <correction|addition|redirect|none> --reason <text>.",
   "Approval gate: goal gate --task <id> --on|--off [--reason <text>]; activate a gated task with goal task --status active --approve-gate.",
   "Cancel: goal cancel [--reason <text>] closes the goal and records the reason in the goal history.",
   "Retry: goal retry --task <id> returns a blocked task to pending, clears its dispatch record and receipts, and reactivates a goal that task blocking had blocked.",
@@ -23,7 +23,7 @@ const GOAL_USAGE = [
 
 // Spellings kept for compatibility; help and error hints show only the canonical option.
 const OPTION_ALIASES = new Set(["exitCode", "exit", "goalId", "evidencePolicy"]);
-const BOOLEAN_OPTIONS = new Set(["quiet", "history", "on", "off", "approve-gate"]);
+const BOOLEAN_OPTIONS = new Set(["quiet", "history", "on", "off", "approve-gate", "drop-active"]);
 const OPTION_VALUES = {
   task: "<task-id>",
   kind: "<kind>",
@@ -44,10 +44,10 @@ const COMMAND_NOTES = {
   receipt: ["Records a result that already ran; prefer goal verify, which runs the command and binds its output.", "Example: pota goal receipt --task <task-id> --kind moduleAcceptance --command \"npm test\" --exit-code 0"],
   task: ["--status is required; goal task status [--task <task-id>] prints a task instead.", "Example: pota goal task --task <task-id> --status completed"],
   replan: [
-    "Replaces the incomplete tasks; completed tasks and an active planning (triageDecision) task stay.",
+    "Replaces the pending tasks; completed tasks stay, and so does an active task unless the list names its id or --drop-active is given (an active planning task always stays).",
     "Example: pota goal replan --steer none --reason \"triage result\" --tasks '[{\"id\":\"api\",\"title\":\"API\",\"route\":\"light\",\"dependsOn\":[\"triage-plan\"],\"writeScope\":[\"src/api\"]}]'",
   ],
-  steer: ["Records a user steering that keeps the task roadmap; one that adds or drops tasks uses goal replan --steer.", "Example: pota goal steer --kind correction --reason \"<what changed>\""],
+  steer: ["Records a correction that keeps the task roadmap. An addition, a redirect, or a correction after every task is completed uses goal replan --steer.", "Example: pota goal steer --kind correction --reason \"<what changed>\""],
   assign: ["Example: pota goal assign --task <task-id> --agent <agent-id> --effort medium --effort-source host-option --route light"],
 };
 
@@ -212,12 +212,16 @@ export async function runGoalCli(args, {
     return state;
   }
   if (command === "replan") {
+    let kept = [];
     const state = await operations.replanGoal({
       root,
       tasks: parseTasks(options.tasks ?? positional.slice(0)),
       steer: options.steer,
       reason: options.reason,
+      dropActive: options["drop-active"] === true,
+      onKept: (ids) => { kept = ids; },
     });
+    if (kept.length > 0) stderr(`Pota: kept the active task ${kept.join(", ")} with its evidence, because the new list leaves it out. If the new work replaces it, replan with --drop-active.`);
     emit(JSON.stringify(state));
     return state;
   }
@@ -437,7 +441,7 @@ function allowedOptions(command) {
     task: ["task", "status", "reason", "allow-inherited-effort", "allow-no-design-model", "allow-main-model", "allow-no-request-brief", "allow-triage-gap", "approve-gate"],
     gate: ["task", "on", "off", "reason"],
     retry: ["task"],
-    replan: ["tasks", "steer", "reason"],
+    replan: ["tasks", "steer", "reason", "drop-active"],
     steer: ["kind", "reason"],
     claim: ["session"],
     assign: ["task", "agent", "effort", "effort-source", "route", "allow-inherited-effort", "kind", "model", "model-source", "allow-no-design-model", "effective-model", "host"],
