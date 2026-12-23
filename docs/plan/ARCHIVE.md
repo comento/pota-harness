@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [dag-final-evidence](dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스
 - [design-gate-and-plan-index](design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
 - [model-fallback](model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
 - [closing-report-and-eval-gaps](closing-report-and-eval-gaps.md): 재현 경로≠원인 규칙, 완료 보고 규칙, 비코드 과제·판정 수정, sonnet 확인, `2.12.0` 릴리스
