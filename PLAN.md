@@ -4,8 +4,6 @@
 
 ## Active Plans
 
-- [sibling-notice-state](docs/plan/sibling-notice-state.md): 형제 세션 알림이 끝난 세션을 작업 중이라고 말하지 않게 하기
-
 ## Superseded Plans
 
 - [Pota 0.2.0 설치본 런타임 릴리스](docs/plan/release-0.2.0-installed-runtime.md): 후속 0.2.1·0.2.2 릴리스로 대체된 미완료 릴리스 계획입니다. 활성 작업으로 취급하지 않습니다.
@@ -14,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [sibling-notice-state](docs/plan/sibling-notice-state.md): 형제 세션 알림이 끝난 세션을 작업 중이라고 말하지 않게 하기, 2.19.4 릴리스
 - [pota-cli-zsh-safe](docs/plan/pota-cli-zsh-safe.md): zsh에서도 되는 Pota CLI 호출 안내, 2.19.3 릴리스
 - [steering-updates-roadmap](docs/plan/steering-updates-roadmap.md): 스티어링이 goal 로드맵과 DAG에 반영되게 하기, 2.19.2 릴리스
 - [claude-5-6-guidance](docs/plan/claude-5-6-guidance.md): Claude 5.6 공식 가이드와 충돌하는 지침 정리, 빠뜨림 방지, 2.19.1 릴리스
@@ -33,4 +32,3 @@
 - [decision-record-followups](docs/plan/decision-record-followups.md): 재측정에서 남은 약점 수정(코드 전 확인 조건, 기록 일관성, 셸 편집 집계)
 - [decision-record-and-objective-triage](docs/plan/decision-record-and-objective-triage.md): harness-eval 측정에서 나온 개선 5개(객관적 발동 신호, 결정 기록, 환경 교훈, 코드 전 확인, 계획 없는 다파일 편집 알림), 릴리스 없음
 - [session-goal-other-worktree](docs/plan/session-goal-other-worktree.md): 세션 cwd와 다른 worktree에 있는 goal을 hook이 인식, `2.12.5` 릴리스
-- [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스

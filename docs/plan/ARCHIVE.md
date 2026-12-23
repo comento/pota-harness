@@ -2,6 +2,7 @@
 
 Older completed plan entries moved from `PLAN.md` by `pota plan index --archive`. Newest first.
 
+- [claude-dag-command](claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스
 - [dag-final-evidence](dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스
 - [design-gate-and-plan-index](design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
 - [model-fallback](model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스
