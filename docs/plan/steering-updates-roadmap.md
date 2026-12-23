@@ -62,5 +62,8 @@
   - 계획 → 추가 → 방향 전환 3턴에서는 2.19.1(3세션)과 변경본(5세션) 모두 `goal replan`을 써서 차이가 없었고, 변경본 로드맵에 군더더기 task가 남지 않았다.
   - `goal steer --kind addition`을 쓰라고 시킨 경우 2.19.1은 2/2 로드맵 변경 없이 기록했고, 변경본은 2/2 거부된 뒤 안내된 `goal replan`으로 기록했다.
   - 긴 실사용 세션에서 빈도가 줄었는지는 릴리스 뒤 기록으로만 알 수 있다.
+- dev-pr: https://github.com/comento/pota-harness/pull/127 (CI 8개 통과, 병합 `4450fd9`).
+- main-pr: https://github.com/comento/pota-harness/pull/128 (CI 8개 통과, 병합 `9424b61`), 태그 `v2.19.2`.
+- 로컬 설치: Claude Code와 Antigravity 모두 2.19.1 → 2.19.2, `doctor` 정상. 두 사본에서 `goal steer --kind addition` 거부와 active task 유지를 확인했다. Codex는 이 컴퓨터에 없어 확인하지 않았다.
 - Rule candidates: none
 - Memory promotion: docs/memory/goal-state.md
