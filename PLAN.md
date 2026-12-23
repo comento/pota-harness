@@ -12,6 +12,7 @@
 
 최신 항목이 위에 오며 계획당 한 줄입니다. `pota plan index --archive`는 오래된 항목을 `docs/plan/ARCHIVE.md`로 옮깁니다.
 
+- [claude-5-6-guidance](docs/plan/claude-5-6-guidance.md): Claude 5.6 공식 가이드와 충돌하는 지침 정리, 빠뜨림 방지, 2.19.1 릴리스
 - [design-model-opus](docs/plan/design-model-opus.md): Claude Code Heavy 설계를 `opus`로, 5.2보다 새로운 Fable부터 `fable`로, 2.19.0 릴리스
 - [designer-role](docs/plan/designer-role.md): `ui-designer`를 `designer`로 바꾸고 그래픽 제작까지 확대, 2.18.0 릴리스
 - [toolcheck-needed-tools](docs/plan/toolcheck-needed-tools.md): `toolcheck` 감지 범위 축소, 작업에 필요한 도구만 설치 질문, 2.17.1 릴리스
@@ -31,4 +32,3 @@
 - [claude-dag-command](docs/plan/claude-dag-command.md): Claude Code의 `/dag`를 막던 스킬 이름 변경, `2.12.4` 릴리스
 - [dag-final-evidence](docs/plan/dag-final-evidence.md): 끝난 목표의 DAG 패널에 작업별 최종 증거 표시, `2.12.3` 릴리스
 - [design-gate-and-plan-index](docs/plan/design-gate-and-plan-index.md): 설계 게이트 과잉 차단 수정과 끝난 계획의 색인 이동, `2.12.2` 릴리스
-- [model-fallback](docs/plan/model-fallback.md): 최상위 모델을 쓸 수 없을 때 한 단계 아래 모델로 자동 전환, `2.12.1` 릴리스

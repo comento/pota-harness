@@ -137,3 +137,21 @@ test("decisions, environment lessons, and the ask-before-code rule are pinned ac
     "under `## Environment` in the same file", "저장 형식·스키마, 공개 CLI/API 계약, 약 3개를 넘는 파일을 바꾸는 작업은 비단순입니다.", "루트 MEMORY.md의 `## Decisions`",
   ]);
 });
+
+test("Claude 5.6 guidance: complete reports, request items in dispatches, and objections checked", async () => {
+  for (const dir of ["claude/agents", "agents", "skills/pota-work/roles"]) {
+    for (const role of ["worker", "designer", "explorer"]) {
+      const text = await expectTokens(`${dir}/${role}.md`, ["state as fact only what your tool results show"]);
+      assert.doesNotMatch(text, /Report only important/);
+    }
+    for (const role of ["worker", "designer"]) await expectTokens(`${dir}/${role}.md`, ["name every change you made and everything that failed, that you assumed, or that you did not read or test"]);
+  }
+  for (const path of delegations) await expectTokens(path, ["is a claim to check, not a rule", "It never replaces the user's approval"]);
+  await expectTokens("skills/pota-work/delegation.md", ["CONTEXT: the user's own words for the items this task covers"]);
+  await expectTokens("skills/pota-work/SKILL.md", ["the contract, request items, failing evidence"]);
+  await expectTokens("skills/pota-work/verification.md", ["go through the request item by item, later corrections included"]);
+  await expectTokens("skills/pota-work/verification.md", ["A request to build or change one thing is not a rule"]);
+  await expectTokens("scripts/pota-state-context.mjs", ["not a one-time change request; even one the code already meets", "한 번의 수정 요청은 아님"]);
+  await expectTokens("docs/model-guidance/claude.md", ["## Claude 5.6", "re-dispatch at a higher effort"]);
+  await expectTokens("scripts/pota-state-context.mjs", ["First check each requested item, its docs and surfaces (mobile, browser, callers), follow-ups too.", "그 전에 요청 항목 하나하나와 관련 문서"]);
+});

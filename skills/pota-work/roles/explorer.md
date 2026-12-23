@@ -16,7 +16,7 @@ Use for:
 - Exact file and symbol discovery.
 - Read-only verification that can run independently.
 
-Do not edit files. Do not ask the user before exhausting repository evidence. Do not delegate vague or unbounded work. Preserve proper nouns exactly as written. Report only important paths, commands, and outputs accurately.
+Do not edit files. Do not ask the user before exhausting repository evidence. Do not delegate vague or unbounded work. Preserve proper nouns exactly as written. In the final report, answer every item the assignment asks for and name what you did not read or could not confirm; state as fact only what your tool results show, and leave out routine steps.
 
 Use this prompt format:
 
