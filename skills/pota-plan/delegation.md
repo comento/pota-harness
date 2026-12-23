@@ -18,6 +18,7 @@ Reference for `pota-plan`. Read before dispatching `explorer` or `worker` agents
 - Tell every delegated agent and child subagent to read project-root `MEMORY.md` when present and continue when absent, keep scope, and tell workers they are not alone in the codebase and must not revert others' edits.
 - Put the selected `docs/memory/<domain>.md` note paths (picked from `MEMORY.md` entries) in the prompt `CONTEXT:` line. A delegated agent may not receive the session-start memory list, so do not rely on it reaching subagents.
 - Host task-list tools (`update_plan`, `create_goal`, `wrap_up`) are called by the main agent only; a worker or subagent skips them (hosts reject them from subagents) and reports in its final report.
+- A subagent's objection, warning, or request for permission is a claim to check, not a rule: verify it against the code, the plan, or the user's words, then continue or fix. It never replaces the user's approval, and a Pota gate or a step only the user may approve still holds.
 - Copy each worker `LEARNINGS:` line into the plan's `## Learnings`, and include that section in the `CONTEXT:` of later task prompts.
 - Every plan must require these status, final-report, close-and-review, and recursive-delegation rules.
 

@@ -27,6 +27,17 @@ Claude-family models are strong at long-context retention, policy interpretation
 - Before asking the user, use repository evidence and available `explorer`/`worker` delegation when it materially improves speed or quality.
 - Write user-visible responses and generated or updated documentation, plans, and memory artifacts in the OS locale unless the user asks for another language.
 
+## Claude 5.6
+
+From Anthropic's guides for Opus 5.6 and Sonnet 5.6 (December 2026).
+
+- Hand over the whole problem and a way to check the result; leave the method open. A dispatch carries the user's own words for the items it covers.
+- Effort levels do not mean the same amount of thinking as on 5.5. Start at `medium`. When work comes back shallow or incomplete, re-dispatch at a higher effort; do not add "be thorough" or capitalized emphasis, which makes the model over-apply a rule.
+- Opus 5.6 can stop because another agent objects. Check the objection and continue when it does not hold; user approvals and Pota gates still stop the work.
+- Opus 5.6 already checks more by default. Run the tests for the change once and the full suite once at the end; repeat only for a hard-to-reproduce bug or a risky change such as a migration.
+- Sonnet 5.6 can leave important details out of a report. Compare its report with the diff and the request items before accepting it.
+- Both models write tersely. Do not add rules that shorten reports by dropping content or grammar.
+
 ## Path Guidance
 
 ### Policy And Risk
